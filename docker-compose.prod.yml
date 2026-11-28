@@ -200,7 +200,11 @@ services:
       REDISCLI_AUTH: ${REDIS_RT_PASSWORD:?generate local secrets}
     command: [redis-server, /run/secrets/redis-rt.conf]
     secrets: [{ source: redis-rt-config, target: redis-rt.conf }]
-    tmpfs: ['/tmp:rw,noexec,nosuid,size=32m,uid=1000,gid=1000', '/data:rw,noexec,nosuid,size=16m,uid=1000,gid=1000']
+    tmpfs:
+      [
+        '/tmp:rw,noexec,nosuid,size=32m,uid=1000,gid=1000',
+        '/data:rw,noexec,nosuid,size=16m,uid=1000,gid=1000',
+      ]
     cpus: 0.5
     mem_limit: 192m
     pids_limit: 64

@@ -4,12 +4,12 @@ services:
     container_name: taskdoon-prometheus
     restart: unless-stopped
     read_only: true
-    user: "65534:65534"
+    user: '65534:65534'
     command:
-      - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.path=/prometheus"
-      - "--storage.tsdb.retention.time=15d"
-      - "--web.enable-lifecycle"
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
@@ -22,7 +22,7 @@ services:
       - internal
       - database
     ports:
-      - "127.0.0.1:9090:9090"
+      - '127.0.0.1:9090:9090'
 
   postgres-exporter:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0

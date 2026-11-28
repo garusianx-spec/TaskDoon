@@ -65,7 +65,11 @@ export function trackViewPricing(params?: { source?: string; pageUrl?: string })
  * 2. select_team_size & toggle_billing_cycle
  * Interactive pricing configurator events
  */
-export function trackTeamSizeSelect(teamSize: number, estimatedPrice: number, billingCycle: BillingCycle = 'monthly') {
+export function trackTeamSizeSelect(
+  teamSize: number,
+  estimatedPrice: number,
+  billingCycle: BillingCycle = 'monthly',
+) {
   pushGa4Event('select_team_size', {
     team_size: teamSize,
     value: estimatedPrice,
@@ -121,7 +125,11 @@ export function trackSelectProPlan(plan: PlanDetails) {
 /**
  * 4. cta_clicked (General & Hero CTAs)
  */
-export function trackCtaClick(location: 'hero' | 'header' | 'footer' | 'pricing' | 'features', ctaText: string, targetUrl: string) {
+export function trackCtaClick(
+  location: 'hero' | 'header' | 'footer' | 'pricing' | 'features',
+  ctaText: string,
+  targetUrl: string,
+) {
   pushGa4Event('cta_clicked', {
     cta_location: location,
     cta_text: ctaText,
@@ -133,7 +141,10 @@ export function trackCtaClick(location: 'hero' | 'header' | 'footer' | 'pricing'
  * 5. initiate_checkout / demo_request_submitted
  * Triggered on demo request form submission or entering checkout.
  */
-export function trackInitiateCheckout(plan: PlanDetails, formDetails?: { companyName?: string; teamSize?: string; role?: string }) {
+export function trackInitiateCheckout(
+  plan: PlanDetails,
+  formDetails?: { companyName?: string; teamSize?: string; role?: string },
+) {
   pushGa4Event('initiate_checkout', {
     item_id: plan.planId,
     item_name: plan.planName,

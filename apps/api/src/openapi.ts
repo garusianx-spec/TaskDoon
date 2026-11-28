@@ -7,6 +7,7 @@ import { AppModule } from './app.module.js';
 import { envSchema } from './config/env.js';
 
 export const OPENAPI_FILE = fileURLToPath(new URL('../openapi.json', import.meta.url));
+const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
 
 /** Placeholder settings: preview mode builds the route table without starting any provider. */
 const PREVIEW_ENV = envSchema.parse({
@@ -42,6 +43,18 @@ export async function buildOpenApiDocument(): Promise<OpenAPIObject> {
   const document = SwaggerModule.createDocument(app, config, {
     operationIdFactory: (controller, method) => `${controller.replace(/Controller$/, '')}_${method}`,
   });
+  // Swagger concatenates identical security requirements on controllers and their methods.
+  for (const path of Object.values(document.paths)) {
+    for (const method of HTTP_METHODS) {
+      const operation = path[method];
+      if (operation?.security) {
+        const requirements = operation.security.map(
+          (requirement) => [JSON.stringify(requirement), requirement] as const,
+        );
+        operation.security = [...new Map(requirements).values()];
+      }
+    }
+  }
   await app.close();
   return document;
 }

@@ -529,8 +529,14 @@ check(
   await eventually(async () => (await switcher.textContent()).includes('تیم زیرساخت')),
   'new workspace is active',
 );
+const recentActivity = page.getByRole('region', { name: 'فعالیت‌های اخیر' });
 check(
-  await visible(page.getByText('هنوز فعالیتی در این فضای کاری ثبت نشده است.')),
+  (await visible(
+    recentActivity.getByRole('heading', {
+      name: 'هنوز فعالیتی در این فضای کاری ثبت نشده است',
+      exact: true,
+    }),
+  )) && (await recentActivity.getByRole('listitem').count()) === 0,
   'fresh workspace has its own (empty) activity',
 );
 await rail.getByRole('link', { name: 'پروژه‌ها و وظایف' }).click();

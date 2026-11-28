@@ -63,7 +63,10 @@ export async function reconcileMigrationLedger(pool: pg.Pool, migrationsFolder: 
             }),
           );
         } else if (target0029) {
-          await client.query(`UPDATE ${tableName} SET created_at = $1 WHERE id = $2`, [target0029.when, row.id]);
+          await client.query(`UPDATE ${tableName} SET created_at = $1 WHERE id = $2`, [
+            target0029.when,
+            row.id,
+          ]);
           console.log(
             JSON.stringify({
               event: 'migrations.ledger.ghost_realigned',
