@@ -54,7 +54,7 @@ export function AdminShell({ children }: { readonly children: ReactNode }) {
         </div>
         <nav
           aria-label="بخش‌های پنل مدیریت"
-          className="-mx-1 flex snap-x snap-mandatory gap-1 overflow-x-auto scroll-smooth [mask-image:linear-gradient(to_left,transparent,black_14px,black_calc(100%-14px),transparent)] lg:mx-0 lg:flex-col lg:snap-none lg:overflow-visible lg:[mask-image:none]"
+          className="-mx-1 flex snap-x snap-mandatory gap-1 overflow-x-auto scroll-smooth [mask-image:linear-gradient(to_left,transparent,black_14px,black_calc(100%-14px),transparent)] lg:mx-0 lg:snap-none lg:flex-col lg:overflow-visible lg:[mask-image:none]"
         >
           {SECTIONS.filter((section) => section.href !== '/admin/roles' || admin.role === 'SUPER_ADMIN').map(
             ({ href, label, icon: Icon }) => {

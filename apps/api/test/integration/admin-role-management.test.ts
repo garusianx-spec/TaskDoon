@@ -62,15 +62,19 @@ describe('SUPER_ADMIN administrative role management', () => {
   it('requires authenticated SUPER_ADMIN plus OTP and fresh password step-up on every endpoint', async () => {
     expect((await request().get(base)).status).toBe(401);
     expect((await request().get(base).set(bearer(regular))).status).toBe(404);
-    for (const role of ['ADMIN', 'OPERATOR']) {
-      await t.admin.query('update users set platform_admin_role = $1 where id = $2', [role, admin.userId]);
-      expect((await request().get(base).set(bearer(admin))).status).toBe(403);
-      expect((await request().post(base).set(bearer(admin)).send({})).status).toBe(403);
+    const operator = await withAdminPassword(t, await signIn(t));
+    await t.admin.query(
+      "update users set is_platform_admin = true, platform_admin_role = 'OPERATOR' where id = $1",
+      [operator.userId],
+    );
+    for (const actor of [admin, operator]) {
+      expect((await request().get(base).set(bearer(actor))).status).toBe(403);
+      expect((await request().post(base).set(bearer(actor)).send({})).status).toBe(403);
       expect(
-        (await request().patch(`${base}/${owner.userId}`).set(bearer(admin)).send({ suspended: true }))
+        (await request().patch(`${base}/${owner.userId}`).set(bearer(actor)).send({ suspended: true }))
           .status,
       ).toBe(403);
-      expect((await request().delete(`${base}/${owner.userId}`).set(bearer(admin))).status).toBe(403);
+      expect((await request().delete(`${base}/${owner.userId}`).set(bearer(actor))).status).toBe(403);
     }
     expect((await request().get(base).set(bearer(owner))).status).toBe(200);
     const unstepped = await signIn(t, PRIMARY_OWNER_PHONE);
