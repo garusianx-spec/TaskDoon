@@ -211,6 +211,20 @@
       "when": 1794528000000,
       "tag": "0029_invitation_sms_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796249626781,
+      "tag": "0030_payment_transactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796249627337,
+      "tag": "0031_payment_transactions_security",
+      "breakpoints": true
     }
   ]
 }

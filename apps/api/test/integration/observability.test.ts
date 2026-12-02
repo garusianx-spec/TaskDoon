@@ -1,16 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Test } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type {
   AuthSession,
   OtpVerifyResult,
+  PaymentCheckoutView,
   RoleView,
   TaskDetail,
   UploadTicket,
   UploadView,
   WorkflowView,
 } from '@taskin/contracts';
+import { ZibalGateway } from '../../src/modules/billing/zibal.gateway.js';
 import { OPENAPI_FILE } from '../../src/openapi.js';
 import {
   addMember,
@@ -61,7 +63,10 @@ describe('M1 checklist: audit trail and correlation', () => {
   const calls: Call[] = [];
 
   beforeAll(async () => {
-    t = await createTestApp();
+    t = await createTestApp({
+      ZIBAL_SANDBOX: 'true',
+      PAYMENT_PLAN_PRICES_RIAL: '{"team":3500000}',
+    });
   });
   afterAll(async () => {
     await t?.close();
@@ -144,6 +149,31 @@ describe('M1 checklist: audit trail and correlation', () => {
       r.set(bearer(user)).set('Idempotency-Key', idempotencyKey()).send({ name: 'ردیابی' }),
     );
     const ws = `/api/v1/workspaces/${created.body.id}`;
+    const billing = '/api/v1/workspaces/{workspaceId}/billing/payments';
+    const requestPayment = vi.spyOn(ZibalGateway.prototype, 'requestPayment').mockResolvedValue({
+      success: true,
+      authority: '1289',
+      paymentUrl: 'https://gateway.example.test/start/1289',
+    });
+    const verifyPayment = vi.spyOn(ZibalGateway.prototype, 'verifyPayment').mockResolvedValue({
+      success: true,
+      refId: '8132',
+    });
+    try {
+      const payment = await traced('post', billing, `${ws}/billing/payments`, (r) =>
+        r.set(bearer(user)).set('Idempotency-Key', idempotencyKey()).send({ planId: 'team' }),
+      );
+      const { transactionId } = payment.body as PaymentCheckoutView;
+      await traced(
+        'post',
+        `${billing}/{transactionId}/verify`,
+        `${ws}/billing/payments/${transactionId}/verify`,
+        (r) => r.set(bearer(user)),
+      );
+    } finally {
+      requestPayment.mockRestore();
+      verifyPayment.mockRestore();
+    }
     const ticket = (
       await traced('post', '/api/v1/uploads/workspace-icon', '/api/v1/uploads/workspace-icon', (r) =>
         r.set(bearer(user)),

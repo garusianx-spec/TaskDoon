@@ -286,6 +286,10 @@ services:
     environment:
       <<: *api-environment
       APP_ROLE: http
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:-${PUBLIC_WEB_ORIGIN:-https://localhost:8443}}
+      ZIBAL_MERCHANT_ID: ${ZIBAL_MERCHANT_ID:-}
+      ZIBAL_SANDBOX: ${ZIBAL_SANDBOX:-false}
+      PAYMENT_PLAN_PRICES_RIAL: '${PAYMENT_PLAN_PRICES_RIAL:-}'
 
   realtime:
     <<: *api-service

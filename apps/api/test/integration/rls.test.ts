@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CalendarService } from '../../src/modules/content/calendar.service.js';
@@ -144,6 +144,12 @@ async function populate(t: TestApp, owner: Session, workspaceId: string): Promis
     workspaceId,
     owner.userId,
   ]);
+  // The provider-backed checkout itself is covered by the billing suite.
+  await t.admin.query(
+    `insert into payment_transactions (workspace_id, created_by, plan_id, gateway, amount, authority)
+     values ($1, $2, 'team', 'zibal', 3500000, $3)`,
+    [workspaceId, owner.userId, String(randomInt(100_000_000_000, 999_999_999_999))],
+  );
   // Activity (file-shared) and a notification (the reminder) come from the worker.
   await t.flushNotifications();
   await t.app.get(CalendarService).remind(workspaceId, event.body.id, event.body.version);
