@@ -41,6 +41,9 @@ export type ApiErrorCode =
   // Workspaces and members
   | 'WORKSPACE_NAME_MISMATCH'
   | 'PLAN_LIMIT_REACHED'
+  // Payments
+  | 'PAYMENT_UNAVAILABLE'
+  | 'PAYMENT_FAILED'
   | 'INVITATION_INVALID'
   | 'INVITATION_ADDRESS_MISMATCH'
   | 'ALREADY_MEMBER'

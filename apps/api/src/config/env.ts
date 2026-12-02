@@ -86,6 +86,8 @@ export const envSchema = z
     CORS_ORIGINS: csv.default([]),
     /** Where the web app lives; invitation links point here and it is always an allowed origin. */
     PUBLIC_WEB_ORIGIN: z.url().default('http://localhost:3000'),
+    /** Public origin for payment callbacks. Defaults to the web origin behind the reverse proxy. */
+    PUBLIC_API_ORIGIN: z.httpUrl().optional(),
     /** Refresh and CSRF cookies get `Secure`. Only turn off for plain-http test clients. */
     COOKIE_SECURE: bool.default(true),
 
@@ -125,6 +127,38 @@ export const envSchema = z
 
     SMTP_URL: z.url().default('smtp://localhost:1025'),
     MAIL_FROM: z.string().default('TaskDoon <no-reply@taskin.local>'),
+
+    /**
+     * Zibal IPG v1. The merchant id is a server secret: inject it through the deployment's env,
+     * never commit it. Unset: the payment routes answer 503 and nothing else changes.
+     */
+    ZIBAL_MERCHANT_ID: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z
+        .string()
+        .regex(/^[a-zA-Z0-9_-]+$/)
+        .optional(),
+    ),
+    /** Use Zibal’s test merchant instead of the configured live merchant. */
+    ZIBAL_SANDBOX: bool.default(false),
+    ZIBAL_API_BASE_URL: z.url().default('https://gateway.zibal.ir'),
+    ZIBAL_GATEWAY_BASE_URL: z.url().default('https://gateway.zibal.ir'),
+    /**
+     * What each plan costs, in Rial: `{"team":1990000,"enterprise":5900000}`. The server never
+     * trusts an amount from the browser; a plan with no price here cannot be bought (503).
+     */
+    PAYMENT_PLAN_PRICES_RIAL: z
+      .string()
+      .default('{}')
+      .transform((value, ctx) => {
+        try {
+          return JSON.parse(value.trim() || '{}') as unknown;
+        } catch {
+          ctx.addIssue({ code: 'custom', message: 'must be a JSON object of plan id to Rial amount' });
+          return z.NEVER;
+        }
+      })
+      .pipe(z.record(z.string().regex(/^[a-z0-9-]{1,32}$/), z.number().int().min(1))),
 
     S3_ENDPOINT: z.url(),
     /** The host browsers reach; presigned URLs are signed for it. Defaults to taskdoone.ir in production, S3_ENDPOINT elsewhere. */
