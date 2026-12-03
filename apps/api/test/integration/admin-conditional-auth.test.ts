@@ -105,7 +105,10 @@ describe('Conditional OTP and platform admin password challenge', () => {
       await t.http().post('/api/v1/auth/signup').send({ signupToken: token, fullName: 'توکن محدود' }),
       400,
     );
-    expectStatus(await t.http().post('/api/v1/auth/refresh').send({ temporaryToken: token }), 403);
+    const refresh = await t.http().post('/api/v1/auth/refresh').send({ temporaryToken: token });
+    expectStatus(refresh, 401);
+    expect(refresh.body.code).toBe('REFRESH_INVALID');
+    expect(refresh.headers['set-cookie']).toBeUndefined();
     expectStatus(await complete(token, 'Wrong-Admin-Password-1'), 401);
     const signedIn = await complete(token);
     expectStatus(signedIn, 200);
