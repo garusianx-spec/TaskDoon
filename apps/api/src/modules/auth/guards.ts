@@ -116,26 +116,35 @@ export class StepUpGuard implements CanActivate {
  * Origin (when the browser sends one) must be ours, and `X-CSRF-Token` must echo the readable
  * CSRF cookie. A cross-site page can make the browser send the cookies but cannot read them.
  */
+const REQUIRE_REFRESH_COOKIE = Symbol('require-refresh-cookie');
+
 @Injectable()
 export class CsrfGuard implements CanActivate {
-  constructor(private readonly config: AppConfig) {}
+  constructor(
+    private readonly config: AppConfig,
+    private readonly reflector: Reflector,
+  ) {}
 
   canActivate(execution: ExecutionContext): boolean {
     const request = execution.switchToHttp().getRequest<Request>();
     const origin = request.headers.origin;
     if (origin && !this.config.allowedOrigins.includes(origin)) throw new ApiError('CSRF_FAILED');
-    const cookie = (request.cookies as Record<string, string | undefined> | undefined)?.[
-      authCookies(this.config).csrf.name
-    ];
+    const names = authCookies(this.config);
+    const cookies = request.cookies as Record<string, string | undefined> | undefined;
+    // Without a refresh credential this route cannot rotate or mutate a session.
+    if (this.reflector.get(REQUIRE_REFRESH_COOKIE, execution.getHandler()) && !cookies?.[names.refresh.name])
+      throw new ApiError('REFRESH_INVALID');
+    const cookie = cookies?.[names.csrf.name];
     const header = request.header('x-csrf-token');
     if (!cookie || !header || !safeEqual(cookie, header)) throw new ApiError('CSRF_FAILED');
     return true;
   }
 }
 
-export const RequireCsrf = () =>
+export const RequireCsrf = (options?: { readonly requireRefreshCookie?: boolean }) =>
   applyDecorators(
     UseGuards(CsrfGuard),
+    SetMetadata(REQUIRE_REFRESH_COOKIE, options?.requireRefreshCookie ?? false),
     ApiHeader({ name: 'X-CSRF-Token', required: true, description: 'The value of the readable CSRF cookie' }),
   );
 

@@ -262,7 +262,7 @@ export class AuthController {
   }
 
   @Public()
-  @RequireCsrf()
+  @RequireCsrf({ requireRefreshCookie: true })
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Rotate the refresh cookie and get a new access token' })
