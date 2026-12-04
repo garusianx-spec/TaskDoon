@@ -13,7 +13,8 @@ import { ProductJourney } from '@/features/marketing/components/ProductJourney';
 import { WorkspacePreview } from '@/features/marketing/components/WorkspacePreview';
 import { BlogCard } from './BlogCard';
 import { HomeFeatureGrid } from './HomeFeatureGrid';
-import { HomeHeroMotion } from './HomeMotion';
+import { HomeEntrance, HomeHeroMotion } from './HomeMotion';
+import { HomeFaq } from './HomeFaq';
 import motionStyles from './HomeMotion.module.css';
 import { trackCtaClick } from '@/lib/analytics';
 
@@ -97,38 +98,40 @@ function Heading({ section, hero = false }: { section: SiteSection; hero?: boole
   );
 }
 
-function Trust() {
+function Trust({ animate }: { animate: boolean }) {
   return (
-    <div className="home-trust">
-      <div>
-        <h2>همکاری، با دسترسی‌های روشن</h2>
-        <p>عضویت، مسئولیت و دسترسی در همان فضایی تعریف می‌شوند که کار اتفاق می‌افتد.</p>
-        <SiteLink href="/security">
-          آشنایی با امنیت و دسترسی‌ها
-          <ArrowLeftIcon size={18} />
-        </SiteLink>
+    <HomeEntrance enabled={animate} offset={8}>
+      <div className="home-trust">
+        <div>
+          <h2>همکاری، با دسترسی‌های روشن</h2>
+          <p>عضویت، مسئولیت و دسترسی در همان فضایی تعریف می‌شوند که کار اتفاق می‌افتد.</p>
+          <SiteLink href="/security">
+            آشنایی با امنیت و دسترسی‌ها
+            <ArrowLeftIcon size={18} />
+          </SiteLink>
+        </div>
+        <ul>
+          <li>
+            <ShieldIcon size={22} />
+            <span>
+              <strong>ورود با تأیید شماره موبایل</strong>کد یک‌بارمصرف و امکان مدیریت نشست‌های حساب
+            </span>
+          </li>
+          <li>
+            <PeopleIcon size={22} />
+            <span>
+              <strong>نقش‌های مشخص برای اعضا</strong>کنترل دسترسی در سطح فضای کاری
+            </span>
+          </li>
+          <li>
+            <CalendarIcon size={22} />
+            <span>
+              <strong>فارسی، در جریان روزانهٔ کار</strong>رابط راست‌به‌چپ و تقویم هجری شمسی
+            </span>
+          </li>
+        </ul>
       </div>
-      <ul>
-        <li>
-          <ShieldIcon size={22} />
-          <span>
-            <strong>ورود با تأیید شماره موبایل</strong>کد یک‌بارمصرف و امکان مدیریت نشست‌های حساب
-          </span>
-        </li>
-        <li>
-          <PeopleIcon size={22} />
-          <span>
-            <strong>نقش‌های مشخص برای اعضا</strong>کنترل دسترسی در سطح فضای کاری
-          </span>
-        </li>
-        <li>
-          <CalendarIcon size={22} />
-          <span>
-            <strong>فارسی، در جریان روزانهٔ کار</strong>رابط راست‌به‌چپ و تقویم هجری شمسی
-          </span>
-        </li>
-      </ul>
-    </div>
+    </HomeEntrance>
   );
 }
 
@@ -143,6 +146,7 @@ export function HomeSection({
   isPrimary: boolean;
 }) {
   const isHome = usePathname() === '/';
+  const Faq = isHome ? HomeFaq : FaqList;
   const items = section.items ?? [];
   const wrap = (children: ReactNode, className = '') => (
     <section id={section.id} className={`home-section home-${section.type} ${className}`}>
@@ -215,13 +219,15 @@ export function HomeSection({
         <Heading section={section} />
         <div className={`home-outcomes ${section.type === 'steps' ? 'home-start-steps' : ''}`}>
           {items.map((item, index) => (
-            <article key={item.id ?? index}>
-              {section.type === 'steps' && (
-                <span className="home-step-number">{new Intl.NumberFormat('fa-IR').format(index + 1)}</span>
-              )}
-              <h3>{item.title}</h3>
-              <p>{item.description}</p>
-            </article>
+            <HomeEntrance enabled={isHome} key={item.id ?? index} index={index}>
+              <article>
+                {section.type === 'steps' && (
+                  <span className="home-step-number">{new Intl.NumberFormat('fa-IR').format(index + 1)}</span>
+                )}
+                <h3>{item.title}</h3>
+                <p>{item.description}</p>
+              </article>
+            </HomeEntrance>
           ))}
         </div>
       </>,
@@ -296,23 +302,35 @@ export function HomeSection({
         </>,
         'home-workflow',
       );
+    const player = (
+      <video
+        className="marketing-video"
+        controls
+        preload="metadata"
+        src={video}
+        aria-label={section.title ?? 'معرفی تسک‌دون'}
+      >
+        <track
+          kind="captions"
+          src={siteMediaHref(section.data?.captions) ?? undefined}
+          srcLang="fa"
+          label="فارسی"
+        />
+      </video>
+    );
     return wrap(
       <>
         <Heading section={section} />
-        <video
-          className="marketing-video"
-          controls
-          preload="metadata"
-          src={video}
-          aria-label={section.title ?? 'معرفی تسک‌دون'}
-        >
-          <track
-            kind="captions"
-            src={siteMediaHref(section.data?.captions) ?? undefined}
-            srcLang="fa"
-            label="فارسی"
-          />
-        </video>
+        {isHome ? (
+          <div className={motionStyles.videoFrame}>
+            {player}
+            <HomeEntrance enabled asChild offset={0}>
+              <span className={motionStyles.videoUnderline} aria-hidden="true" />
+            </HomeEntrance>
+          </div>
+        ) : (
+          player
+        )}
       </>,
     );
   }
@@ -321,32 +339,36 @@ export function HomeSection({
       ? wrap(
           <div className="marketing-logos">
             {items.map((item, index) => (
-              <div key={item.id ?? index}>{item.media ? <Media media={item.media} /> : item.title}</div>
+              <HomeEntrance enabled={isHome} asChild key={item.id ?? index} index={index} offset={8}>
+                <div>{item.media ? <Media media={item.media} /> : item.title}</div>
+              </HomeEntrance>
             ))}
           </div>,
         )
       : null;
   if (section.type === 'testimonials')
     return section.data?.sampleContent === true
-      ? wrap(<Trust />, 'home-trust-section')
+      ? wrap(<Trust animate={isHome} />, 'home-trust-section')
       : items.length
         ? wrap(
             <>
               <Heading section={section} />
               <div className="home-published-quotes">
                 {items.map((item, index) => (
-                  <figure key={item.id ?? index}>
-                    <blockquote>{item.description}</blockquote>
-                    <figcaption>
-                      {item.title}
-                      {item.label && <span>{item.label}</span>}
-                    </figcaption>
-                  </figure>
+                  <HomeEntrance enabled={isHome} key={item.id ?? index} index={index} asChild offset={8}>
+                    <figure>
+                      <blockquote>{item.description}</blockquote>
+                      <figcaption>
+                        {item.title}
+                        {item.label && <span>{item.label}</span>}
+                      </figcaption>
+                    </figure>
+                  </HomeEntrance>
                 ))}
               </div>
             </>,
           )
-        : wrap(<Trust />, 'home-trust-section');
+        : wrap(<Trust animate={isHome} />, 'home-trust-section');
   if (section.type === 'pricing-preview')
     return wrap(
       <>
@@ -357,7 +379,10 @@ export function HomeSection({
             <ArrowLeftIcon size={18} />
           </SiteLink>
         </div>
-        <PricingPlans documents={documents.filter((document) => document.kind === 'pricing')} />
+        <PricingPlans
+          animatePreview={isHome}
+          documents={documents.filter((document) => document.kind === 'pricing')}
+        />
       </>,
     );
   if (section.type === 'faq')
@@ -369,7 +394,7 @@ export function HomeSection({
             پاسخ دیگری لازم دارید؟ <SiteLink href="/contact">پرسش خود را بپرسید</SiteLink>
           </p>
         </div>
-        <FaqList
+        <Faq
           documents={documents
             .filter(
               (document) =>
@@ -392,35 +417,36 @@ export function HomeSection({
           <Actions section={section} animate={isHome} />
         </div>
         <div className="home-articles">
-          {articles.map((article) =>
-            article.kind === 'article' ? (
-              <BlogCard
-                key={article.id}
-                document={article}
-                cover={
-                  article.data.cover && typeof article.data.cover === 'object' ? (
-                    <Media media={article.data.cover as SiteMediaRef} />
-                  ) : undefined
-                }
-              />
-            ) : (
-              <article key={article.id}>
-                {Boolean(article.data.cover) && typeof article.data.cover === 'object' && (
-                  <div className="home-article-cover">
-                    <Media media={article.data.cover as SiteMediaRef} />
-                  </div>
-                )}
-                <time dateTime={article.publishedAt}>{siteDate(article.publishedAt)}</time>
-                <h3>
-                  <SiteLink href={sitePath(article)}>
-                    {article.title}
-                    <ArrowLeftIcon size={18} />
-                  </SiteLink>
-                </h3>
-                <p>{article.description}</p>
-              </article>
-            ),
-          )}
+          {articles.map((article, index) => (
+            <HomeEntrance enabled={isHome} key={article.id} index={index}>
+              {article.kind === 'article' ? (
+                <BlogCard
+                  document={article}
+                  cover={
+                    article.data.cover && typeof article.data.cover === 'object' ? (
+                      <Media media={article.data.cover as SiteMediaRef} />
+                    ) : undefined
+                  }
+                />
+              ) : (
+                <article>
+                  {Boolean(article.data.cover) && typeof article.data.cover === 'object' && (
+                    <div className="home-article-cover">
+                      <Media media={article.data.cover as SiteMediaRef} />
+                    </div>
+                  )}
+                  <time dateTime={article.publishedAt}>{siteDate(article.publishedAt)}</time>
+                  <h3>
+                    <SiteLink href={sitePath(article)}>
+                      {article.title}
+                      <ArrowLeftIcon size={18} />
+                    </SiteLink>
+                  </h3>
+                  <p>{article.description}</p>
+                </article>
+              )}
+            </HomeEntrance>
+          ))}
         </div>
         {!articles.length && (
           <div className="home-editorial-empty">
@@ -437,10 +463,12 @@ export function HomeSection({
   }
   if (section.type === 'cta')
     return wrap(
-      <div className="home-closing">
-        <Heading section={section} />
-        <Actions section={section} animate={isHome} />
-      </div>,
+      <HomeEntrance enabled={isHome} offset={8}>
+        <div className="home-closing">
+          <Heading section={section} />
+          <Actions section={section} animate={isHome} />
+        </div>
+      </HomeEntrance>,
     );
   return null;
 }

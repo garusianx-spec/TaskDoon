@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { useReducedMotion } from 'motion/react';
 import styles from './HomeMotion.module.css';
@@ -75,6 +75,38 @@ export function HomePanelMotion({
       fade={{ initialOpacity: 0.72 }}
       slide={{ direction: 'up', offset: 10 }}
       transition={{ duration: 0.23, ease: [0.2, 0.7, 0.3, 1] }}
+    >
+      {children}
+    </Effect>
+  );
+}
+
+export function HomeEntrance({
+  children,
+  enabled,
+  index = 0,
+  asChild = false,
+  offset = 10,
+}: {
+  children: ReactElement;
+  enabled: boolean;
+  index?: number;
+  asChild?: boolean;
+  offset?: number;
+}) {
+  const reduce = useReducedMotion();
+  if (!enabled || reduce) return children;
+  return (
+    <Effect
+      asChild={asChild}
+      inView
+      inViewOnce
+      data-home-entrance
+      className={styles.entry}
+      delay={Math.min(index * 40, 120)}
+      fade={{ initialOpacity: 0.92 }}
+      slide={offset ? { direction: 'up', offset } : false}
+      transition={{ duration: 0.28, ease: [0.2, 0.7, 0.3, 1] }}
     >
       {children}
     </Effect>
