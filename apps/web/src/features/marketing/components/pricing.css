@@ -1,3 +1,13 @@
+.marketing-site[data-theme='light'] {
+  color-scheme: light;
+  --logo-ink: rgb(var(--fg-primary));
+}
+
+.marketing-site[data-theme='light'] .marketing-header--pricing {
+  background: rgb(var(--bg-surface) / 0.94);
+  border-color: rgb(var(--border-secondary));
+}
+
 @media (max-width: 600px) {
   .marketing-header--pricing .marketing-header-inner {
     display: grid;
@@ -6,7 +16,7 @@
   }
 
   .marketing-header--pricing .marketing-brand {
-    min-inline-size: 0;
+    min-inline-size: 44px;
   }
 
   .marketing-header--pricing .marketing-brand :is(svg, img) {
@@ -18,7 +28,7 @@
 
   .marketing-header--pricing .marketing-header-cta {
     min-inline-size: 44px;
-    max-inline-size: min(46vw, 12rem);
+    max-inline-size: min(calc(100vw - 224px), 12rem);
     white-space: normal;
     text-align: center;
   }
