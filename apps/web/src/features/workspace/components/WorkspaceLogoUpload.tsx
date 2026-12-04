@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import { FileUploader } from '@/components/shared/FileUploader';
+import { ImageCropperModal } from '@/components/shared/ImageCropperModal';
 import { Button } from '@/components/ui';
 import { ImageIcon, TrashIcon } from '@/components/icons';
 import { problemMessage } from '@/lib/api-problem';
+import { cropSourceError } from '@/lib/image-crop';
 import { WORKSPACE_ICON_TYPES, workspaceIconError } from '@/features/workspace/lib/workspace-icon';
 
 export interface WorkspaceLogoUploadProps {
@@ -13,9 +15,17 @@ export interface WorkspaceLogoUploadProps {
 }
 
 export function WorkspaceLogoUpload({ hasIcon, onSave }: WorkspaceLogoUploadProps) {
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const [notice, setNotice] = useState<string | null>(null);
+
+  const pick = (file: File) => {
+    setNotice(null);
+    const invalid = cropSourceError(file);
+    setError(invalid);
+    if (!invalid) setPendingFile(file);
+  };
 
   const save = async (file: File | null) => {
     if (busy) return;
@@ -26,9 +36,11 @@ export function WorkspaceLogoUpload({ hasIcon, onSave }: WorkspaceLogoUploadProp
     setBusy(true);
     try {
       await onSave(file);
+      setPendingFile(null);
       setNotice(file ? 'تصویر فضای کاری به‌روزرسانی شد.' : 'تصویر فضای کاری حذف شد.');
     } catch (failure) {
       setError(problemMessage(failure, 'به‌روزرسانی تصویر فضای کاری ممکن نشد.'));
+      setPendingFile(null);
     } finally {
       setBusy(false);
     }
@@ -41,7 +53,7 @@ export function WorkspaceLogoUpload({ hasIcon, onSave }: WorkspaceLogoUploadProp
           accept={WORKSPACE_ICON_TYPES.join(',')}
           loading={busy}
           icon={<ImageIcon size={14} />}
-          onPick={(file) => void save(file)}
+          onPick={(file) => pick(file)}
         >
           {hasIcon ? 'تغییر تصویر' : 'بارگذاری تصویر'}
         </FileUploader>
@@ -67,6 +79,14 @@ export function WorkspaceLogoUpload({ hasIcon, onSave }: WorkspaceLogoUploadProp
           {notice}
         </p>
       )}
+      <ImageCropperModal
+        open={pendingFile !== null}
+        file={pendingFile}
+        shape="square"
+        title="برش و تنظیم تصویر فضای کاری"
+        onCancel={() => setPendingFile(null)}
+        onConfirm={(cropped) => save(cropped)}
+      />
     </div>
   );
 }

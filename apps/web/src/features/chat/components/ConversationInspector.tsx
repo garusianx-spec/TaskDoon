@@ -61,7 +61,7 @@ export function ConversationInspector({
             ) : conversation.projectId ? (
               // A project's channel: its members are the project's, added and removed there.
               <span className="ms-auto text-micro text-fg-tertiary">همان اعضای پروژه</span>
-            ) : (
+            ) : conversation.kind === 'direct' ? null : (
               <Button size="xs" variant="secondary" className="ms-auto" iconStart={<UserAddIcon size={14} />}>
                 افزودن عضو
               </Button>

@@ -114,6 +114,7 @@ export function ChatView({
       )}
       <ConversationHeader
         conversation={conversation}
+        currentUserId={currentUserId}
         onOpenDetails={onOpenDetails}
         onBack={onBack}
         timeline={timeline}

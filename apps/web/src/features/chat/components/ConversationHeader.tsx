@@ -3,19 +3,26 @@
 import { formatCount } from '@/lib/format';
 import { AvatarStack, Badge, IconButton, Input, Tooltip } from '@/components/ui';
 import { ArrowBackwardIcon, HashIcon, InfoCircleIcon, SearchIcon } from '@/components/icons';
+import { ProfileAvatar } from '@/features/account/components/ProfileAvatar';
 import { type ChatViewProps } from '@/features/chat/types/chat-view';
 import { type ConversationTimelineState } from '@/features/chat/hooks/useConversationTimeline';
 
 export function ConversationHeader({
   conversation,
+  currentUserId,
   onOpenDetails,
   onBack,
   timeline,
 }: Pick<ChatViewProps, 'conversation' | 'onOpenDetails'> & {
+  readonly currentUserId?: string;
   readonly onBack: ChatViewProps['onBack'];
   readonly timeline: ConversationTimelineState;
 }) {
   const { members, searchOpen, setSearchOpen, inChatQuery, setInChatQuery, visibleThread } = timeline;
+  const directPeer =
+    conversation.kind === 'direct'
+      ? (members.find((member) => member.id !== currentUserId) ?? members[0])
+      : undefined;
   return (
     <header
       className="flex shrink-0 flex-col gap-2 border-b border-secondary bg-surface px-3 py-2.5 sm:px-4"
@@ -44,6 +51,15 @@ export function ConversationHeader({
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-fg-secondary">
               <HashIcon size={18} variant="twotone" />
             </span>
+          ) : directPeer ? (
+            <ProfileAvatar
+              avatarUrl={directPeer.avatarUrl ?? null}
+              name={directPeer.fullName}
+              initials={directPeer.initials}
+              tone={directPeer.avatarTone}
+              size="sm"
+              presence={directPeer.presence}
+            />
           ) : (
             <AvatarStack members={members} max={3} size="sm" />
           )}
@@ -57,7 +73,7 @@ export function ConversationHeader({
           </span>
         </button>
 
-        <Tooltip content="جستجو در گفتگو">
+        <Tooltip content="جستجو در این گفتگو" placement="bottom">
           <IconButton
             label="جستجو در این گفتگو"
             icon={<SearchIcon size={20} />}
@@ -70,7 +86,7 @@ export function ConversationHeader({
             className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
           />
         </Tooltip>
-        <Tooltip content="جزئیات گفتگو">
+        <Tooltip content="جزئیات گفتگو" placement="bottom">
           <IconButton
             label="جزئیات گفتگو"
             icon={<InfoCircleIcon size={20} />}
