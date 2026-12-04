@@ -14,12 +14,16 @@ import {
 import { ApiCreatedResponse, ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
 import {
   PAYMENT_TRANSACTION_STATUSES,
+  TEAM_PACKAGE_CYCLES,
+  TEAM_PACKAGE_SEATS,
   type CreatePaymentBody,
   type PaymentCheckoutView,
   type PaymentTransactionStatus,
+  type TeamPackageCycle,
+  type TeamPackageSeats,
 } from '@taskin/contracts';
 import type { Response } from 'express';
-import { IsBoolean, IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { ApiError } from '../../platform/http/api-error.js';
 import { Idempotent } from '../../platform/http/idempotency.js';
 import { Public } from '../../platform/http/public.js';
@@ -32,6 +36,16 @@ class CheckoutDto implements CreatePaymentBody {
   @IsString()
   @Matches(/^[a-z0-9-]{1,32}$/)
   readonly planId!: string;
+
+  @ApiProperty({ required: false, enum: TEAM_PACKAGE_SEATS })
+  @IsOptional()
+  @IsIn(TEAM_PACKAGE_SEATS)
+  readonly seats?: TeamPackageSeats;
+
+  @ApiProperty({ required: false, enum: TEAM_PACKAGE_CYCLES })
+  @IsOptional()
+  @IsIn(TEAM_PACKAGE_CYCLES)
+  readonly cycle?: TeamPackageCycle;
 
   @ApiProperty({ required: false, minimum: 1 })
   @IsOptional()
@@ -89,6 +103,13 @@ export class BillingController {
   @Get('workspaces/:workspaceId/billing/offer')
   offer(@Param('workspaceId', ParseUUIDPipe) workspaceId: string, @CurrentAuth() auth: AuthPrincipal) {
     return this.billing.offer(workspaceId, auth.userId);
+  }
+
+  @Authenticated()
+  @Header('Cache-Control', 'no-store')
+  @Get('workspaces/:workspaceId/billing/offers')
+  offers(@Param('workspaceId', ParseUUIDPipe) workspaceId: string, @CurrentAuth() auth: AuthPrincipal) {
+    return this.billing.offers(workspaceId, auth.userId);
   }
 
   @Authenticated()

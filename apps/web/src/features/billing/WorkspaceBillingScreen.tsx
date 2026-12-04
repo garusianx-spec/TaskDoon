@@ -2,11 +2,15 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import type {
-  CreatePaymentBody,
-  PaymentCheckoutView,
-  PaymentOfferView,
-  PaymentStatusView,
+import {
+  TEAM_PACKAGE_CYCLES,
+  TEAM_PACKAGE_SEATS,
+  type CreatePaymentBody,
+  type PaymentCheckoutView,
+  type PaymentStatusView,
+  type TeamPackageCycle,
+  type TeamPackageOffersView,
+  type TeamPackageSeats,
 } from '@taskin/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { SectionBackLink } from '@/components/layout/NavigationList';
@@ -19,6 +23,13 @@ import { useLive, useWorkspace } from '@/store/WorkspaceProvider';
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const amountFormat = new Intl.NumberFormat('fa-IR');
+const periodDate = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+  dateStyle: 'medium',
+  timeZone: 'Asia/Tehran',
+});
+const cycleLabel = { monthly: 'ماهانه', yearly: 'سالانه' } satisfies Record<TeamPackageCycle, string>;
+const seatLabel = (seats: TeamPackageSeats) => `${amountFormat.format(seats)} کاربر`;
+
 const panel = 'space-y-4 rounded-xl border border-secondary bg-surface p-4 sm:p-5';
 
 function amountText(amount: number, currency: 'IRR' | 'IRT'): string {
@@ -28,9 +39,13 @@ function amountText(amount: number, currency: 'IRR' | 'IRT'): string {
 export function WorkspaceBillingScreen({
   workspaceId,
   transactionId,
+  initialSeats,
+  initialCycle,
 }: {
   readonly workspaceId?: string;
   readonly transactionId?: string;
+  readonly initialSeats: TeamPackageSeats;
+  readonly initialCycle: TeamPackageCycle;
 }) {
   const { activeWorkspace, currentUser, state } = useWorkspace();
   const live = useLive();
@@ -76,7 +91,13 @@ export function WorkspaceBillingScreen({
                 onValueChange={setSelectedId}
                 disabled={starting}
               />
-              <PurchaseOffer key={selected.id} workspaceId={selected.id} onStarting={setStarting} />
+              <PurchaseOffer
+                key={`${selected.id}:${initialSeats}:${initialCycle}`}
+                workspaceId={selected.id}
+                initialSeats={initialSeats}
+                initialCycle={initialCycle}
+                onStarting={setStarting}
+              />
             </>
           ) : (
             <p className={panel}>فقط مالک فضای کاری می‌تواند بسته بخرد.</p>
@@ -89,12 +110,20 @@ export function WorkspaceBillingScreen({
 
 function PurchaseOffer({
   workspaceId,
+  initialSeats,
+  initialCycle,
   onStarting,
 }: {
   readonly workspaceId: string;
+  readonly initialSeats: TeamPackageSeats;
+  readonly initialCycle: TeamPackageCycle;
   readonly onStarting: (starting: boolean) => void;
 }) {
-  const [offer, setOffer] = useState<PaymentOfferView>();
+  const [catalog, setCatalog] = useState<TeamPackageOffersView>();
+  const [seats, setSeats] = useState(initialSeats);
+  const [cycle, setCycle] = useState(initialCycle);
+  const offer = catalog?.offers.find((item) => item.seats === seats && item.cycle === cycle);
+  const latestTerm = catalog?.terms.at(-1);
   const [loadError, setLoadError] = useState('');
   const [checkoutError, setCheckoutError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -105,9 +134,9 @@ function PurchaseOffer({
 
   useEffect(() => {
     const controller = new AbortController();
-    void http.get<PaymentOfferView>(`${path}/offer`, { signal: controller.signal }).then(
+    void http.get<TeamPackageOffersView>(`${path}/offers`, { signal: controller.signal }).then(
       (value) => {
-        if (!controller.signal.aborted) setOffer(value);
+        if (!controller.signal.aborted) setCatalog(value);
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
@@ -122,10 +151,17 @@ function PurchaseOffer({
   }, [path, reload]);
 
   function reloadOffer() {
-    setOffer(undefined);
+    setCatalog(undefined);
     setLoadError('');
     setCheckoutError('');
     setReload((count) => count + 1);
+  }
+
+  function changeSelection(selection: { seats?: TeamPackageSeats; cycle?: TeamPackageCycle }) {
+    if (selection.seats !== undefined) setSeats(selection.seats);
+    if (selection.cycle !== undefined) setCycle(selection.cycle);
+    attempt.current = null;
+    setCheckoutError('');
   }
 
   async function checkout() {
@@ -138,6 +174,8 @@ function PurchaseOffer({
       attempt.current ??= newIdempotencyKey();
       const quote: CreatePaymentBody = {
         planId: offer.planId,
+        seats: offer.seats,
+        cycle: offer.cycle,
         expectedAmount: offer.amount,
         expectedSandbox: offer.sandbox,
       };
@@ -183,18 +221,49 @@ function PurchaseOffer({
         </>
       ) : offer ? (
         <>
-          <dl className="divide-y divide-secondary text-body-sm">
-            <div className="flex flex-wrap justify-between gap-2 pb-3">
-              <dt className="text-fg-secondary">بسته</dt>
-              <dd className="font-semibold text-fg-primary">{offer.name}</dd>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              label="ظرفیت بسته"
+              hideLabel={false}
+              value={String(seats)}
+              options={TEAM_PACKAGE_SEATS.map((value) => ({ value: String(value), label: seatLabel(value) }))}
+              onValueChange={(value) =>
+                changeSelection({ seats: TEAM_PACKAGE_SEATS.find((seat) => String(seat) === value) })
+              }
+              disabled={loading}
+            />
+            <Select
+              label="دورهٔ خرید"
+              hideLabel={false}
+              value={cycle}
+              options={TEAM_PACKAGE_CYCLES.map((value) => ({ value, label: cycleLabel[value] }))}
+              onValueChange={(value) => changeSelection({ cycle: value })}
+              disabled={loading}
+            />
+          </div>
+          <dl aria-live="polite" className="divide-y divide-secondary border-t border-secondary text-body-sm">
+            <div className="flex flex-wrap justify-between gap-2 py-3">
+              <dt className="text-fg-secondary">فضای ذخیره‌سازی بستهٔ {offer.name}</dt>
+              <dd className="font-semibold text-fg-primary">
+                {amountFormat.format(offer.storageGiB)} گیگابایت
+              </dd>
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-2 pt-3">
               <dt className="text-fg-secondary">مبلغ پرداخت</dt>
-              <dd className="text-title-sm font-bold text-fg-primary numeric">
-                {amountText(offer.amount, offer.currency)}
+              <dd className="text-end numeric">
+                <strong className="block text-title-sm text-fg-primary">
+                  {amountText(offer.amount / 10, 'IRT')}
+                </strong>
+                <span className="text-fg-secondary">{amountText(offer.amount, offer.currency)}</span>
               </dd>
             </div>
           </dl>
+          {latestTerm && !offer.sandbox && (
+            <p className="text-body-sm text-fg-secondary">
+              بستهٔ تازه پس از پایان دوره‌های خریداری‌شده در{' '}
+              {periodDate.format(new Date(latestTerm.periodEnd))} شروع می‌شود.
+            </p>
+          )}
           {offer.sandbox && (
             <p className="bg-subtle rounded-lg border border-secondary p-3 text-body-sm text-fg-secondary">
               پرداخت آزمایشی است. مبلغی از حساب کسر نمی‌شود و بستهٔ فضای کاری تغییر نمی‌کند.
@@ -274,11 +343,21 @@ function PaymentResult({
           <p className="text-body-sm text-fg-secondary numeric">
             {amountText(payment.amount, payment.currency)}
           </p>
-          {payment.status === 'success' && (
+          {payment.package && (
+            <p className="text-body-sm text-fg-secondary">
+              بستهٔ تیمی {seatLabel(payment.package.seats)} · {cycleLabel[payment.package.cycle]}
+            </p>
+          )}
+          {payment.term ? (
+            <p className="text-body-sm text-fg-secondary">
+              دورهٔ اعتبار از {periodDate.format(new Date(payment.term.periodStart))} تا{' '}
+              {periodDate.format(new Date(payment.term.periodEnd))}
+            </p>
+          ) : payment.status === 'success' ? (
             <p className="text-body-sm text-fg-secondary">
               {payment.sandbox ? 'بستهٔ فضای کاری تغییر نکرد.' : 'بستهٔ تیمی برای این فضای کاری فعال شد.'}
             </p>
-          )}
+          ) : null}
         </div>
       ) : (
         !error && (

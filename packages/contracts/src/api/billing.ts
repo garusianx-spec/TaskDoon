@@ -80,9 +80,44 @@ export interface PaymentGateway {
   verifyPayment(params: PaymentVerifyParams): Promise<PaymentVerifyResult>;
 }
 
+export const TEAM_PACKAGE_SEATS = [10, 20, 50, 100] as const;
+export type TeamPackageSeats = (typeof TEAM_PACKAGE_SEATS)[number];
+export const TEAM_PACKAGE_CYCLES = ['monthly', 'yearly'] as const;
+export type TeamPackageCycle = (typeof TEAM_PACKAGE_CYCLES)[number];
+
+/** Prices shown on the public pricing page and charged by the server, in Iranian rial. */
+export const TEAM_PACKAGE_CATALOG = {
+  10: { storageGiB: 5, monthly: 3_500_000, yearly: 35_000_000 },
+  20: { storageGiB: 10, monthly: 5_900_000, yearly: 59_000_000 },
+  50: { storageGiB: 25, monthly: 11_900_000, yearly: 119_000_000 },
+  100: { storageGiB: 50, monthly: 23_900_000, yearly: 239_000_000 },
+} as const satisfies Record<TeamPackageSeats, { storageGiB: number } & Record<TeamPackageCycle, number>>;
+
+export interface TeamPackageSelection {
+  readonly seats: TeamPackageSeats;
+  readonly cycle: TeamPackageCycle;
+}
+
+export interface TeamPackageTerm extends TeamPackageSelection {
+  readonly periodStart: string;
+  readonly periodEnd: string;
+}
+
+export interface TeamPackageOffer extends PaymentOfferView, TeamPackageSelection {
+  readonly storageGiB: number;
+}
+
+export interface TeamPackageOffersView {
+  readonly offers: readonly TeamPackageOffer[];
+  /** Active and prepaid terms, in time order. */
+  readonly terms: readonly TeamPackageTerm[];
+}
+
 /** `POST /workspaces/:workspaceId/billing/payments`: the plan to pay for. */
 export interface CreatePaymentBody {
   readonly planId: string;
+  readonly seats?: TeamPackageSeats;
+  readonly cycle?: TeamPackageCycle;
   /** Together, the displayed price and mode opt in to returning to the workspace billing page. */
   readonly expectedAmount?: number;
   readonly expectedSandbox?: boolean;
@@ -101,6 +136,8 @@ export interface PaymentStatusView {
   readonly sandbox: boolean;
   readonly amount: number;
   readonly currency: 'IRR' | 'IRT';
+  readonly package?: TeamPackageSelection;
+  readonly term?: TeamPackageTerm;
 }
 
 /** Where to send the browser after the gateway redirects back. */

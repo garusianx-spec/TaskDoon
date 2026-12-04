@@ -9,7 +9,7 @@ import type {
   PlatformWorkspaceSummary,
   WorkspaceLimitOverrides,
 } from '@taskin/contracts';
-import { mergeLimits } from '../../platform/db/plan-limits.js';
+import { effectiveLimits, effectivePlanId } from '../../platform/db/plan-limits.js';
 import { iso, isoOrNull, num } from '../../platform/db/rows.js';
 import { ApiError } from '../../platform/http/api-error.js';
 import { ALL_CELLS } from '../rbac/ability.js';
@@ -54,7 +54,7 @@ export const WORKSPACE_COLUMNS = sql`
   w.id, w.name, w.slug, pl.name as plan, w.owner_user_id as owner_id, u.full_name as owner_name, w.member_count,
   w.created_at, w.created_at::text as cursor_at, w.deleted_at, w.suspended_at`;
 
-export const WORKSPACE_JOINS = sql`join plans pl on pl.id = w.plan_id join users u on u.id = w.owner_user_id`;
+export const WORKSPACE_JOINS = sql`join plans pl on pl.id = ${effectivePlanId('w')} join users u on u.id = w.owner_user_id`;
 
 /** Phase 3: a deleted workspace is deleted, whatever else it was. */
 function statusOf(row: WorkspaceRow): PlatformWorkspaceStatus {
@@ -206,9 +206,9 @@ export class PlatformWorkspacesService {
             : null;
         const [quotaRow] = (
           await tx.execute<QuotaRow>(sql`
-          select pl.id as plan_id, pl.name as plan_name, pl.limits as plan_limits, w.limit_overrides, w.member_count, w.storage_used_bytes,
+          select pl.id as plan_id, pl.name as plan_name, ${effectiveLimits('w', 'pl')} as plan_limits, w.limit_overrides, w.member_count, w.storage_used_bytes,
             (select count(*) from projects p where p.workspace_id = w.id and p.deleted_at is null) as projects
-          from workspaces w join plans pl on pl.id = w.plan_id
+          from workspaces w join plans pl on pl.id = ${effectivePlanId('w')}
           where w.id = ${workspaceId}`)
         ).rows;
         const plans = await tx.execute<{ id: string; name: string; limits: PlanLimits }>(
@@ -267,7 +267,7 @@ export class PlatformWorkspacesService {
               planId: quota.plan_id,
               planName: quota.plan_name,
               overrides: quota.limit_overrides,
-              effective: mergeLimits(quota.plan_limits, quota.limit_overrides),
+              effective: quota.plan_limits,
               usage: {
                 members: num(quota.member_count),
                 storageUsedBytes: num(quota.storage_used_bytes),

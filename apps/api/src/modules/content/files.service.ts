@@ -11,7 +11,7 @@ import type {
 } from '@taskin/contracts';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Tx } from '../../platform/db/database.js';
-import { EFFECTIVE_LIMITS } from '../../platform/db/plan-limits.js';
+import { EFFECTIVE_LIMITS, EFFECTIVE_PLAN_ID } from '../../platform/db/plan-limits.js';
 import { attachments, plans, workspaces } from '../../platform/db/schema/all.js';
 import { UnitOfWork } from '../../platform/db/unit-of-work.js';
 import { ApiError } from '../../platform/http/api-error.js';
@@ -86,7 +86,7 @@ export class FilesService {
             storageBytes: sql<number>`(${EFFECTIVE_LIMITS} ->> 'storageBytes')::bigint`,
           })
           .from(workspaces)
-          .innerJoin(plans, eq(plans.id, workspaces.planId))
+          .innerJoin(plans, eq(plans.id, EFFECTIVE_PLAN_ID))
           .where(eq(workspaces.id, member.workspaceId));
         if (!plan) throw ApiError.notFound('The workspace');
         if (body.size > Number(plan.maxFileBytes))

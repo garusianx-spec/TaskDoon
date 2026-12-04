@@ -1,4 +1,4 @@
-import type { PaymentCheckoutView } from '@taskin/contracts';
+import type { PaymentCheckoutView, TeamPackageOffersView } from '@taskin/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bearer, createTestApp, idempotencyKey, ownerWithWorkspace, type TestApp } from './harness.js';
 
@@ -93,12 +93,17 @@ describe('workspace billing', () => {
       .get(callback.pathname + callback.search)
       .expect(303)
       .expect('Location', result.href);
-    await t.http().get(statusPath).set(auth).expect(200, {
-      status: 'pending',
-      sandbox: true,
-      amount,
-      currency: 'IRR',
-    });
+    await t
+      .http()
+      .get(statusPath)
+      .set(auth)
+      .expect(200, {
+        status: 'pending',
+        sandbox: true,
+        amount,
+        currency: 'IRR',
+        package: { seats: 10, cycle: 'monthly' },
+      });
     await t.http().get(statusPath).set(bearer(outsider)).expect(403);
     await t
       .http()
@@ -108,12 +113,17 @@ describe('workspace billing', () => {
 
     validPayment = true;
     await t.http().post(`${statusPath}/verify`).set(auth).expect(200, { status: 'success' });
-    await t.http().get(statusPath).set(auth).expect(200, {
-      status: 'success',
-      sandbox: true,
-      amount,
-      currency: 'IRR',
-    });
+    await t
+      .http()
+      .get(statusPath)
+      .set(auth)
+      .expect(200, {
+        status: 'success',
+        sandbox: true,
+        amount,
+        currency: 'IRR',
+        package: { seats: 10, cycle: 'monthly' },
+      });
   });
 
   it.each([false, true])('settles a valid payment at most once (sandbox=%s)', async (sandbox) => {
@@ -221,7 +231,16 @@ describe('workspace billing', () => {
       .set(bearer(owner))
       .expect(200, { status: 'success' });
     expect(request).toHaveBeenCalledTimes(gatewayCalls);
-    expect(await plan()).toBe(sandbox ? 'free' : 'team');
+    expect(await plan()).toBe('free');
+    await t
+      .http()
+      .get(`/api/v1/workspaces/${workspace.id}`)
+      .set(bearer(owner))
+      .expect(200)
+      .expect((res) => {
+        expect(res.body.planId).toBe(sandbox ? 'free' : 'team');
+        if (!sandbox) expect(res.body.limits.maxMembers).toBe(10);
+      });
 
     const settled = await t.admin.query(
       'select status, ref_id, verified_at from payment_transactions where id = $1',
@@ -254,5 +273,104 @@ describe('workspace billing', () => {
       payment.transactionId,
     ]);
     expect(retained.rows).toEqual([{ workspace_id: null }]);
+  });
+  it('charges each catalog price and queues paid terms without overlapping or granting the future quota', async () => {
+    const t = await createTestApp({
+      ZIBAL_MERCHANT_ID: merchant,
+      ZIBAL_SANDBOX: 'false',
+      ZIBAL_API_BASE_URL: gateway,
+      PAYMENT_PLAN_PRICES_RIAL: JSON.stringify({ team: 1 }),
+    });
+    app = t;
+    const { owner, workspace } = await ownerWithWorkspace(t);
+    const auth = bearer(owner);
+    const workspacePath = `/api/v1/workspaces/${workspace.id}`;
+    const billing = `${workspacePath}/billing`;
+    const payments = `${billing}/payments`;
+    const byTrack = new Map<number, number>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body)) as { amount?: number; trackId?: number };
+        if (url === gateway + '/v1/request' && body.amount) {
+          const authority = trackId + byTrack.size;
+          byTrack.set(authority, body.amount);
+          return Response.json({ result: 100, trackId: authority });
+        }
+        expect(url).toBe(gateway + '/v1/verify');
+        return Response.json({
+          result: 100,
+          status: 1,
+          amount: byTrack.get(body.trackId!),
+          refNumber: body.trackId,
+        });
+      }),
+    );
+    const quotes = (await t.http().get(`${billing}/offers`).set(auth).expect(200))
+      .body as TeamPackageOffersView;
+    expect(quotes.terms).toEqual([]);
+    expect(quotes.offers.map(({ seats, cycle, amount }) => [seats, cycle, amount])).toEqual([
+      [10, 'monthly', 3_500_000],
+      [10, 'yearly', 35_000_000],
+      [20, 'monthly', 5_900_000],
+      [20, 'yearly', 59_000_000],
+      [50, 'monthly', 11_900_000],
+      [50, 'yearly', 119_000_000],
+      [100, 'monthly', 23_900_000],
+      [100, 'yearly', 239_000_000],
+    ]);
+
+    const checkout = (body: object) =>
+      t.http().post(payments).set(auth).set('Idempotency-Key', idempotencyKey()).send(body);
+    await checkout({ planId: 'team', seats: 20 }).expect(400);
+    await checkout({ planId: 'team', seats: 11, cycle: 'yearly' }).expect(400);
+    await checkout({
+      planId: 'team',
+      seats: 20,
+      cycle: 'yearly',
+      expectedAmount: 5_900_000,
+      expectedSandbox: false,
+    }).expect(409);
+    expect(byTrack.size).toBe(0);
+    const ids = [];
+    for (const offer of quotes.offers) {
+      const response = await checkout({
+        planId: 'team',
+        seats: offer.seats,
+        cycle: offer.cycle,
+        expectedAmount: offer.amount,
+        expectedSandbox: false,
+      }).expect(201);
+      const payment = response.body as PaymentCheckoutView;
+      expect(byTrack.get(Number(payment.authority))).toBe(offer.amount);
+      expect(payment.amount).toBe(offer.amount);
+      ids.push(payment.transactionId);
+    }
+    const verify = (id: string) =>
+      t.http().post(`${payments}/${id}/verify`).set(auth).expect(200, { status: 'success' });
+    const first = ids[3]!;
+    await verify(first);
+    await Promise.all([verify(first), verify(ids[6]!), verify(ids[7]!)]);
+    const term = (await t.http().get(`${payments}/${first}`).set(auth).expect(200)).body.term;
+    expect(term).toMatchObject({ seats: 20, cycle: 'yearly' });
+    const durationDays = (Date.parse(term.periodEnd) - Date.parse(term.periodStart)) / 86_400_000;
+    expect(durationDays).toBeGreaterThanOrEqual(365);
+    expect(durationDays).toBeLessThanOrEqual(366);
+    const scheduled = (await t.http().get(`${billing}/offers`).set(auth).expect(200))
+      .body as TeamPackageOffersView;
+    expect(scheduled.terms).toHaveLength(3);
+    expect(scheduled.terms[0]).toEqual(term);
+    expect(scheduled.terms[1]?.periodStart).toBe(term.periodEnd);
+    expect(scheduled.terms[2]?.periodStart).toBe(scheduled.terms[1]?.periodEnd);
+    const readWorkspace = async () => (await t.http().get(workspacePath).set(auth).expect(200)).body;
+    expect(await readWorkspace()).toMatchObject({
+      planId: 'team',
+      limits: { maxMembers: 20, storageBytes: 10 * 1024 ** 3 },
+    });
+    await t.admin.query(
+      "update payment_transactions set period_start = now() - interval '1 year', period_end = now() - interval '1 second' where id = $1",
+      [first],
+    );
+    expect(await readWorkspace()).toMatchObject({ planId: 'free', limits: { maxMembers: 10 } });
   });
 });

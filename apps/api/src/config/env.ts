@@ -144,8 +144,8 @@ export const envSchema = z
     ZIBAL_API_BASE_URL: z.url().default('https://gateway.zibal.ir'),
     ZIBAL_GATEWAY_BASE_URL: z.url().default('https://gateway.zibal.ir'),
     /**
-     * What each plan costs, in Rial: `{"team":1990000,"enterprise":5900000}`. The server never
-     * trusts an amount from the browser; a plan with no price here cannot be bought (503).
+     * Legacy generic-plan prices in Rial. For team packages, the shared catalog defines real
+     * prices. The optional sandbox team price is only used by clients that omit a package.
      */
     PAYMENT_PLAN_PRICES_RIAL: z
       .string()

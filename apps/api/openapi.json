@@ -83,6 +83,34 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/billing/offers": {
+      "get": {
+        "operationId": "Billing_offers",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "billing"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/billing/payments/{transactionId}": {
       "get": {
         "operationId": "Billing_status",
@@ -15620,6 +15648,22 @@
         "properties": {
           "planId": {
             "type": "string"
+          },
+          "seats": {
+            "type": "number",
+            "enum": [
+              10,
+              20,
+              50,
+              100
+            ]
+          },
+          "cycle": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ]
           },
           "expectedAmount": {
             "type": "number",

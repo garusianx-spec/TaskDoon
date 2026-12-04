@@ -14,7 +14,7 @@ import { AppConfig } from '../../config/app-config.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { randomToken, SecretBox, sha256 } from '../../platform/crypto/crypto.js';
 import type { Tx } from '../../platform/db/database.js';
-import { effectiveLimits } from '../../platform/db/plan-limits.js';
+import { effectiveLimits, effectivePlanId } from '../../platform/db/plan-limits.js';
 import {
   departments,
   invitations,
@@ -391,7 +391,7 @@ export class InvitationsService {
       const seat = await tx.execute(sql`
         update workspaces w set member_count = w.member_count + 1
         from plans p
-        where w.id = ${invitation.workspaceId} and p.id = w.plan_id
+        where w.id = ${invitation.workspaceId} and p.id = ${effectivePlanId('w')}
           and w.member_count < (${effectiveLimits('w', 'p')} ->> 'maxMembers')::int
         returning w.member_count`);
       if (seat.rows.length === 0)

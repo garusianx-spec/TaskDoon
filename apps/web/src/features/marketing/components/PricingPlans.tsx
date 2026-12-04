@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { PublishedSiteDocument } from '@taskin/contracts';
+import { TEAM_PACKAGE_CATALOG, TEAM_PACKAGE_SEATS, type PublishedSiteDocument } from '@taskin/contracts';
 import { asText, siteLinks } from '@/lib/site-utils';
 import { Arrow, SiteLink } from '@/features/marketing/components/SiteLink';
 import {
@@ -25,22 +25,16 @@ function faNumber(value: number): string {
   return new Intl.NumberFormat('fa-IR').format(value);
 }
 
-export interface TeamTier {
-  readonly users: number;
-  readonly storage: string;
-  readonly monthlyPrice: number;
-  readonly yearlyPrice: number;
-  readonly label: string;
-}
-
-export const TEAM_TIERS: readonly TeamTier[] = [
-  { users: 10, storage: '۵ گیگابایت', monthlyPrice: 350000, yearlyPrice: 3500000, label: '۱۰ کاربر' },
-  { users: 20, storage: '۱۰ گیگابایت', monthlyPrice: 590000, yearlyPrice: 5900000, label: '۲۰ کاربر' },
-  { users: 50, storage: '۲۵ گیگابایت', monthlyPrice: 1190000, yearlyPrice: 11900000, label: '۵۰ کاربر' },
-  { users: 100, storage: '۵۰ گیگابایت', monthlyPrice: 2390000, yearlyPrice: 23900000, label: '۱۰۰ کاربر' },
-];
-
-const DEFAULT_TIER: TeamTier = TEAM_TIERS[0] as TeamTier;
+export const TEAM_TIERS = TEAM_PACKAGE_SEATS.map((users) => {
+  const { storageGiB, monthly, yearly } = TEAM_PACKAGE_CATALOG[users];
+  return {
+    users,
+    storage: `${faNumber(storageGiB)} گیگابایت`,
+    monthlyPrice: monthly / 10,
+    yearlyPrice: yearly / 10,
+    label: `${faNumber(users)} کاربر`,
+  };
+});
 
 export function PricingPlans({
   documents,
@@ -51,7 +45,7 @@ export function PricingPlans({
 }) {
   const [yearly, setYearly] = useState(false);
   const [selectedTierIndex, setSelectedTierIndex] = useState(0);
-  const currentTier: TeamTier = TEAM_TIERS[selectedTierIndex] ?? DEFAULT_TIER;
+  const currentTier = TEAM_TIERS[selectedTierIndex] ?? TEAM_TIERS[0]!;
 
   useEffect(() => {
     trackViewPricing({ pageUrl: typeof window !== 'undefined' ? window.location.href : '/pricing' });
@@ -331,7 +325,7 @@ export function PricingPlans({
           </div>
 
           <SiteLink
-            href="/more/workspace/billing"
+            href={`/more/workspace/billing?seats=${currentTier.users}&cycle=${yearly ? 'yearly' : 'monthly'}`}
             onClick={() => {
               trackSelectProPlan({
                 planId: 'team',

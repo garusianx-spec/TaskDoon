@@ -268,12 +268,17 @@ password_reset_tokens.used_at timestamp with time zone
 password_reset_tokens.user_id uuid not null
 payment_transactions.amount bigint not null
 payment_transactions.authority text not null
+payment_transactions.billing_cycle text
 payment_transactions.created_at timestamp with time zone not null default now()
 payment_transactions.created_by uuid
 payment_transactions.currency text not null default 'IRR'::text
 payment_transactions.description text
 payment_transactions.gateway payment_gateway_provider not null
 payment_transactions.id uuid not null default app.uuidv7()
+payment_transactions.package_seats integer
+payment_transactions.package_storage_bytes bigint
+payment_transactions.period_end timestamp with time zone
+payment_transactions.period_start timestamp with time zone
 payment_transactions.plan_id text not null
 payment_transactions.ref_id text
 payment_transactions.sandbox boolean not null default false
@@ -895,6 +900,8 @@ payment_transactions payment_transactions_currency: CHECK ((currency = ANY (ARRA
 payment_transactions payment_transactions_currency_not_null: NOT NULL currency
 payment_transactions payment_transactions_gateway_not_null: NOT NULL gateway
 payment_transactions payment_transactions_id_not_null: NOT NULL id
+payment_transactions payment_transactions_package: CHECK ((((package_seats IS NULL) AND (package_storage_bytes IS NULL) AND (billing_cycle IS NULL)) OR ((plan_id = 'team'::text) AND (package_seats IS NOT NULL) AND (package_seats = ANY (ARRAY[10, 20, 50, 100])) AND (package_storage_bytes IS NOT NULL) AND (package_storage_bytes > 0) AND (billing_cycle IS NOT NULL) AND (billing_cycle = ANY (ARRAY['monthly'::text, 'yearly'::text])))))
+payment_transactions payment_transactions_period: CHECK ((((period_start IS NULL) AND (period_end IS NULL) AND ((package_seats IS NULL) OR sandbox OR (status <> 'success'::payment_transaction_status))) OR ((period_start IS NOT NULL) AND (period_end IS NOT NULL) AND (period_end > period_start) AND (status = 'success'::payment_transaction_status) AND (NOT sandbox) AND (package_seats IS NOT NULL))))
 payment_transactions payment_transactions_pkey: PRIMARY KEY (id)
 payment_transactions payment_transactions_plan_id_not_null: NOT NULL plan_id
 payment_transactions payment_transactions_plan_id_plans_id_fk: FOREIGN KEY (plan_id) REFERENCES plans(id)
@@ -1371,6 +1378,7 @@ password_reset_tokens CREATE UNIQUE INDEX password_reset_tokens_hash_uq ON publi
 password_reset_tokens CREATE UNIQUE INDEX password_reset_tokens_pkey ON public.password_reset_tokens USING btree (id)
 payment_transactions CREATE INDEX payment_transactions_status_created_idx ON public.payment_transactions USING btree (status, created_at)
 payment_transactions CREATE INDEX payment_transactions_workspace_created_idx ON public.payment_transactions USING btree (workspace_id, created_at DESC NULLS LAST)
+payment_transactions CREATE INDEX payment_transactions_workspace_period_idx ON public.payment_transactions USING btree (workspace_id, period_end DESC NULLS LAST) WHERE (period_end IS NOT NULL)
 payment_transactions CREATE UNIQUE INDEX payment_transactions_gateway_authority_uq ON public.payment_transactions USING btree (gateway, sandbox, authority)
 payment_transactions CREATE UNIQUE INDEX payment_transactions_pkey ON public.payment_transactions USING btree (id)
 plans CREATE UNIQUE INDEX plans_pkey ON public.plans USING btree (id)
