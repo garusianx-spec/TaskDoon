@@ -92,37 +92,6 @@ export function TaskSidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto p-2 scrollbar-thin">
-        <nav aria-label="نماهای هوشمند" className="flex flex-col gap-0.5">
-          {SMART_VIEWS.map(({ id, label, Icon }) => {
-            const active = smartView === id && projectFilterId === null;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onSmartViewChange(id)}
-                aria-current={active ? 'true' : undefined}
-                className={cn(
-                  'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-body-sm font-medium transition-colors',
-                  active ? 'bg-brand-subtle text-fg-brand' : 'text-fg-secondary hover:bg-hover',
-                )}
-              >
-                <Icon size={18} variant={active ? 'twotone' : 'linear'} />
-                <span className="flex-1 truncate">{label}</span>
-                <span
-                  className={cn(
-                    'rounded-full px-1.5 py-0.5 text-micro font-semibold numeric',
-                    active ? 'bg-surface text-fg-brand' : 'bg-sunken text-fg-tertiary',
-                  )}
-                >
-                  {formatCount(countFor(id))}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="my-3 border-t border-secondary" />
-
         <nav aria-label="درخت پروژه‌ها" className="flex flex-col gap-0.5">
           <div className="flex items-center justify-between gap-2 pb-1 ps-2.5">
             <h3 className="text-micro font-semibold uppercase tracking-wide text-fg-quaternary">پروژه‌ها</h3>
@@ -201,17 +170,37 @@ export function TaskSidebar({
               </div>
             );
           })}
+        </nav>
 
-          {onOpenTrash && (
-            <button
-              type="button"
-              onClick={onOpenTrash}
-              className="mt-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-start text-caption font-medium text-fg-tertiary transition-colors hover:bg-hover"
-            >
-              <ArchiveIcon size={16} />
-              <span className="flex-1">آرشیو / سطل زباله</span>
-            </button>
-          )}
+        <div className="my-3 border-t border-secondary" />
+
+        <nav aria-label="نماهای هوشمند" className="flex flex-col gap-0.5">
+          {SMART_VIEWS.map(({ id, label, Icon }) => {
+            const active = smartView === id && projectFilterId === null;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSmartViewChange(id)}
+                aria-current={active ? 'true' : undefined}
+                className={cn(
+                  'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-body-sm font-medium transition-colors',
+                  active ? 'bg-brand-subtle text-fg-brand' : 'text-fg-secondary hover:bg-hover',
+                )}
+              >
+                <Icon size={18} variant={active ? 'twotone' : 'linear'} />
+                <span className="flex-1 truncate">{label}</span>
+                <span
+                  className={cn(
+                    'rounded-full px-1.5 py-0.5 text-micro font-semibold numeric',
+                    active ? 'bg-surface text-fg-brand' : 'bg-sunken text-fg-tertiary',
+                  )}
+                >
+                  {formatCount(countFor(id))}
+                </span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className="my-3 border-t border-secondary" />
@@ -243,6 +232,20 @@ export function TaskSidebar({
             })}
           </div>
         </div>
+
+        {onOpenTrash && (
+          <>
+            <div className="my-3 border-t border-secondary" />
+            <button
+              type="button"
+              onClick={onOpenTrash}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-caption font-medium text-fg-tertiary transition-colors hover:bg-hover"
+            >
+              <ArchiveIcon size={16} />
+              <span className="flex-1">آرشیو / سطل زباله</span>
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
