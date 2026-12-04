@@ -78,11 +78,16 @@ const nextConfig = {
         source: '/invite/:path*',
         headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
+      {
+        source: '/s/:code',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
     ];
   },
   async rewrites() {
     return [
       { source: '/api/v1/:path*', destination: `${apiOrigin}/api/v1/:path*` },
+      { source: '/s/:code', destination: `${apiOrigin}/api/v1/public/short-links/:code` },
       { source: '/rt/', destination: `${apiOrigin}/rt/` },
     ];
   },

@@ -372,6 +372,15 @@ scheduled_messages.sent_at timestamp with time zone
 scheduled_messages.status scheduled_message_status not null default 'pending'::scheduled_message_status
 scheduled_messages.updated_at timestamp with time zone not null default now()
 scheduled_messages.workspace_id uuid not null
+short_links.clicks bigint not null default 0
+short_links.code character varying(32) not null
+short_links.created_at timestamp with time zone not null default now()
+short_links.created_by uuid
+short_links.description character varying(500)
+short_links.id uuid not null default app.uuidv7()
+short_links.is_active boolean not null default true
+short_links.target_url text not null
+short_links.title character varying(160)
 site_audit_log.action text not null
 site_audit_log.actor_id uuid
 site_audit_log.created_at timestamp with time zone not null default now()
@@ -1019,6 +1028,17 @@ scheduled_messages scheduled_messages_updated_at_not_null: NOT NULL updated_at
 scheduled_messages scheduled_messages_workspace_id_not_null: NOT NULL workspace_id
 scheduled_messages scheduled_messages_workspace_id_workspaces_id_fk: FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
 scheduled_messages scheduled_messages_ws_id_uq: UNIQUE (workspace_id, id)
+short_links short_links_clicks_check: CHECK (((clicks >= 0) AND (clicks <= '9007199254740991'::bigint)))
+short_links short_links_clicks_not_null: NOT NULL clicks
+short_links short_links_code_check: CHECK (((code)::text ~ '^[a-z0-9][a-z0-9-]{2,31}$'::text))
+short_links short_links_code_not_null: NOT NULL code
+short_links short_links_created_at_not_null: NOT NULL created_at
+short_links short_links_created_by_users_id_fk: FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+short_links short_links_id_not_null: NOT NULL id
+short_links short_links_is_active_not_null: NOT NULL is_active
+short_links short_links_pkey: PRIMARY KEY (id)
+short_links short_links_target_check: CHECK (((length(target_url) <= 2048) AND (target_url ~ '^https?://'::text)))
+short_links short_links_target_url_not_null: NOT NULL target_url
 site_audit_log site_audit_log_action_not_null: NOT NULL action
 site_audit_log site_audit_log_actor_id_fkey: FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
 site_audit_log site_audit_log_created_at_not_null: NOT NULL created_at
@@ -1410,6 +1430,8 @@ scheduled_messages CREATE INDEX scheduled_messages_due_idx ON public.scheduled_m
 scheduled_messages CREATE UNIQUE INDEX scheduled_messages_client_msg_uq ON public.scheduled_messages USING btree (conversation_id, author_id, client_msg_id)
 scheduled_messages CREATE UNIQUE INDEX scheduled_messages_pkey ON public.scheduled_messages USING btree (id)
 scheduled_messages CREATE UNIQUE INDEX scheduled_messages_ws_id_uq ON public.scheduled_messages USING btree (workspace_id, id)
+short_links CREATE UNIQUE INDEX short_links_code_uq ON public.short_links USING btree (code)
+short_links CREATE UNIQUE INDEX short_links_pkey ON public.short_links USING btree (id)
 site_audit_log CREATE INDEX site_audit_created_idx ON public.site_audit_log USING btree (created_at DESC)
 site_audit_log CREATE UNIQUE INDEX site_audit_log_pkey ON public.site_audit_log USING btree (id)
 site_documents CREATE INDEX site_documents_status_kind_idx ON public.site_documents USING btree (status, kind)
@@ -1510,6 +1532,7 @@ refresh_tokens enabled=false forced=false
 role_permissions enabled=true forced=true
 roles enabled=true forced=true
 scheduled_messages enabled=true forced=true
+short_links enabled=true forced=false
 site_audit_log enabled=true forced=false
 site_documents enabled=true forced=false
 site_media enabled=true forced=false
@@ -1567,6 +1590,7 @@ roles roles_member_read SELECT using((EXISTS ( SELECT 1
   WHERE ((m.workspace_id = roles.workspace_id) AND (m.user_id = ( SELECT app.current_user_id() AS current_user_id)) AND (m.status = 'active'::member_status))))) check()
 roles roles_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
 scheduled_messages scheduled_messages_author ALL using(((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)) AND (author_id = ( SELECT app.current_user_id() AS current_user_id)))) check(((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)) AND (author_id = ( SELECT app.current_user_id() AS current_user_id))))
+short_links short_links_admin ALL using(( SELECT app.is_site_admin() AS is_site_admin)) check(( SELECT app.is_site_admin() AS is_site_admin))
 site_audit_log site_audit_admin SELECT using(app.is_site_admin()) check()
 site_audit_log site_audit_insert INSERT using() check((app.is_site_admin() AND (actor_id = app.current_user_id())))
 site_documents site_documents_read SELECT using(app.is_site_admin()) check()
@@ -1642,6 +1666,7 @@ app.protect_locked_role_permissions() invoker
 app.protect_locked_roles() invoker
 app.protect_primary_platform_owner() invoker
 app.published_site_documents(p_kind text, p_slug text) security definer
+app.resolve_short_link(p_code text, p_count_click boolean) security definer
 app.scheduled_messages_due(p_limit integer) security definer
 app.search_note_ids(p_pattern text) security definer
 app.search_task_ids(p_pattern text) security definer
@@ -1689,6 +1714,7 @@ refresh_tokens DELETE,INSERT,SELECT,UPDATE
 role_permissions DELETE,INSERT,SELECT,UPDATE
 roles DELETE,INSERT,SELECT,UPDATE
 scheduled_messages DELETE,INSERT,SELECT,UPDATE
+short_links DELETE,INSERT,SELECT,UPDATE
 site_audit_log INSERT,SELECT
 site_documents INSERT,SELECT,UPDATE
 site_media INSERT,SELECT,UPDATE

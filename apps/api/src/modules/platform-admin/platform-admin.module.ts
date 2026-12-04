@@ -21,6 +21,8 @@ import { PlatformModerationService } from './platform-moderation.service.js';
 import { PlatformWorkspaceModerationService } from './platform-workspace-moderation.service.js';
 import { PlatformUsersService } from './platform-users.service.js';
 import { PlatformWorkspacesService } from './platform-workspaces.service.js';
+import { AdminShortLinksController, PublicShortLinksController } from './short-links.controller.js';
+import { ShortLinksService } from './short-links.service.js';
 
 /**
  * Platform super admin (phase 1), kept apart from the domain: its own read-only database pool and
@@ -30,12 +32,15 @@ import { PlatformWorkspacesService } from './platform-workspaces.service.js';
 @Module({
   imports: [DomainModule],
   controllers: [
+    AdminShortLinksController,
+    PublicShortLinksController,
     AdminRolesController,
     PlatformAdminProbeController,
     PlatformAdminController,
     PasswordResetController,
   ],
   providers: [
+    ShortLinksService,
     AdminRolesService,
     PlatformRoleGuard,
     PlatformBroadcastsService,
