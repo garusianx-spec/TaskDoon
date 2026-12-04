@@ -71,7 +71,7 @@ export function InviteMemberModal({
       size="md"
       title="دعوت همکار"
       description="برای هم‌تیمی‌هایتان دعوت‌نامه بفرستید تا به فضای کاری بپیوندند."
-      className="max-sm:max-h-[90dvh] max-sm:[&>div]:px-4 max-sm:[&>footer]:px-4 max-sm:[&>header]:px-4 [&>footer]:shrink-0 [&>header]:shrink-0"
+      className="max-sm:max-h-[90dvh] max-sm:[&>div]:px-4 [&>footer]:shrink-0 max-sm:[&>footer]:px-4 [&>header]:shrink-0 max-sm:[&>header]:px-4"
       icon={<UserAddIcon size={20} />}
       footer={
         <>
@@ -138,10 +138,7 @@ export function InviteMemberModal({
           </Button>
         </form>
         {recipients.length > 0 && (
-          <ul
-            aria-label="آماده ارسال"
-            className="flex flex-col gap-2"
-          >
+          <ul aria-label="آماده ارسال" className="flex flex-col gap-2">
             {recipients.map((recipient) => {
               const Icon = CHANNEL_ICONS[recipient.channel];
               const display = formatRecipient(recipient);

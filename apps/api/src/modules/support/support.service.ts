@@ -79,14 +79,12 @@ export class SupportService {
     return this.run(actor, async (tx) => {
       const ticket = await this.ticket(tx, actor, id, true);
       if (ticket.status === 'closed') throw new ApiError('CONFLICT', 'The support ticket is closed.');
-      await tx
-        .insert(supportMessages)
-        .values({
-          ticketId: id,
-          authorId: actor.userId,
-          author: actor.staff ? 'support' : 'requester',
-          message,
-        });
+      await tx.insert(supportMessages).values({
+        ticketId: id,
+        authorId: actor.userId,
+        author: actor.staff ? 'support' : 'requester',
+        message,
+      });
       const updated = await this.update(tx, ticket, actor.staff ? 'answered' : 'open');
       await this.record(tx, 'support.ticket.reply', id, updated.status);
       return this.detail(tx, updated);

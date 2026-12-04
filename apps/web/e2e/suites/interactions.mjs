@@ -658,9 +658,7 @@ async function addInvitee(name, address) {
   await field.fill(address);
   await addColleague.click();
 }
-await page.waitForFunction(
-  () => document.activeElement?.matches('[role="dialog"] input[data-autofocus]'),
-);
+await page.waitForFunction(() => document.activeElement?.matches('[role="dialog"] input[data-autofocus]'));
 await field.fill('0912 111 2233');
 check((await field.inputValue()) === '0912 111 2233', 'spaces inside a phone number do not split it');
 await addInvitee('همکار پیامکی', '0912 111 2233');
