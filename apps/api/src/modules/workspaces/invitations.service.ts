@@ -35,6 +35,8 @@ import { DEPARTED_MEMBER_DAYS } from './members.service.js';
 
 type InvitationRow = typeof invitations.$inferSelect;
 
+const DEFAULT_SMS_RECIPIENT_NAME = 'همکار';
+
 interface Candidate {
   readonly raw: string;
   readonly channel: InvitationChannel;
@@ -136,6 +138,9 @@ export class InvitationsService {
         } else accepted.push(candidate);
       }
 
+      const inviter = accepted.some((candidate) => candidate.channel === 'sms')
+        ? await this.inviterDisplayName(tx, actor.userId)
+        : '';
       const created: InvitationView[] = [];
       for (const candidate of accepted) {
         const token = randomToken(32);
@@ -183,7 +188,8 @@ export class InvitationsService {
                   to: candidate.address,
                   template: 'invite',
                   tokens: {
-                    ...(candidate.name ? { name: candidate.name } : {}),
+                    name: candidate.name ?? DEFAULT_SMS_RECIPIENT_NAME,
+                    inviter,
                     workspace: workspace.name,
                     link,
                   },
@@ -272,7 +278,8 @@ export class InvitationsService {
         .where(eq(workspaces.id, actor.workspaceId));
       if (!workspace) throw ApiError.notFound('The workspace');
       const attempt = delivery.attemptCount + 1;
-      const name = invitation.smsAttempts?.[0]?.recipientName;
+      const name = invitation.smsAttempts?.[0]?.recipientName?.trim() || DEFAULT_SMS_RECIPIENT_NAME;
+      const inviter = await this.inviterDisplayName(tx, invitation.invitedBy);
       const attempts: InvitationSmsAttempt[] = [
         ...(invitation.smsAttempts ?? []),
         { number: attempt, status: 'queued', queuedAt: new Date().toISOString() },
@@ -292,7 +299,8 @@ export class InvitationsService {
           to: invitation.address,
           template: 'invite',
           tokens: {
-            ...(name ? { name } : {}),
+            name,
+            inviter,
             workspace: workspace.name,
             link: invitation.smsLinkSealed,
           },
@@ -462,6 +470,11 @@ export class InvitationsService {
       });
       return { workspaceId: invitation.workspaceId, role: row.roleKey as RoleId };
     });
+  }
+
+  private async inviterDisplayName(tx: Tx, userId: string): Promise<string> {
+    const [user] = await tx.select({ fullName: users.fullName }).from(users).where(eq(users.id, userId));
+    return user?.fullName.trim() || 'تسک‌دون';
   }
 
   private classify(raw: string, channel: InvitationChannel | undefined): Candidate | null {

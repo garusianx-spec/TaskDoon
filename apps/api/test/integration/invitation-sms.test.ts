@@ -111,7 +111,7 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
       [id],
     );
 
-  it('keeps NAME, WORKSPACE and LINK intact through a named invitation retry', async () => {
+  it('keeps NAME, INVITER, WORKSPACE and LINK intact through a named invitation retry', async () => {
     const phone = randomPhone();
     const mobile = localForm(phone);
     refused.add(mobile);
@@ -125,9 +125,10 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
     const id = created.body.created[0].id as string;
     await flushSends();
     const first = sent.find((entry) => entry.mobile === mobile)!;
-    expect(first.parameters).toHaveLength(3);
+    expect(first.parameters).toHaveLength(4);
     expect(Object.fromEntries(first.parameters.map(({ name, value }) => [name, value]))).toEqual({
       NAME: 'همکار نمونه',
+      INVITER: 'مالک فضای کاری',
       WORKSPACE: workspace.name,
       LINK: expect.stringMatching(/^https:\/\/app\.taskin\.test\/invite\/[A-Za-z0-9_-]+$/),
     });
@@ -185,10 +186,16 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
     expect(sent.length - before).toBe(1);
     const updated = (await list()).find((entry) => entry.id === badRow.id)!;
     expect(updated.smsDelivery).toMatchObject({ status: 'sent', attemptCount: 2 });
-    const links = sent
-      .filter((entry) => entry.mobile === bad)
-      .map((entry) => entry.parameters.find((param) => param.name === 'LINK')?.value);
-    expect(links[0] === links[1]).toBe(true);
+    const attempts = sent.filter((entry) => entry.mobile === bad);
+    expect(attempts).toHaveLength(2);
+    expect(attempts[0]?.parameters).toEqual(
+      expect.arrayContaining([
+        { name: 'NAME', value: 'همکار' },
+        { name: 'INVITER', value: 'مالک فضای کاری' },
+        { name: 'LINK', value: expect.stringMatching(/^https:/) },
+      ]),
+    );
+    expect(attempts[1]?.parameters).toEqual(attempts[0]?.parameters);
     expect(
       (await t.admin.query(`select count(*)::int as n from invitations where id = $1`, [badRow.id])).rows[0]
         ?.n,
