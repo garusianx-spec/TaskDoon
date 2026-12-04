@@ -5,6 +5,7 @@ import { Avatar, Badge, Button } from '@/components/ui';
 import { CalendarIcon, CheckIcon, MessagesIcon, TaskSquareIcon } from '@/components/icons';
 import { DemoTask } from '@/components/public/DemoTask';
 import { ProductPreview } from '@/features/marketing/components/ProductPreview';
+import { HomePanelMotion } from './HomeMotion';
 
 const PREVIEWS = [
   {
@@ -54,10 +55,14 @@ const PREVIEWS = [
 ];
 
 /** Desktop uses captures of the running product; mobile gets readable shared controls. */
-export function WorkspacePreview() {
-  const [view, setView] = useState(0);
+export function WorkspacePreview({ animate = false }: { animate?: boolean }) {
+  const [{ view, played }, setPreview] = useState({ view: 0, played: false });
   const [done, setDone] = useState(false);
   const id = useId();
+  function setView(next: number) {
+    setPreview((current) => (current.view === next ? current : { view: next, played: true }));
+  }
+  const ActivePanel = animate ? HomePanelMotion : 'div';
   return (
     <div className="workspace-preview">
       <div className="workspace-preview-desktop">
@@ -92,7 +97,12 @@ export function WorkspacePreview() {
             </button>
           ))}
         </div>
-        <div className="mobile-preview-body" id={`${id}-mobile-panel`}>
+        <ActivePanel
+          key={animate ? view : undefined}
+          className="mobile-preview-body"
+          id={`${id}-mobile-panel`}
+          {...(animate ? { play: played } : {})}
+        >
           {view === 0 && (
             <>
               <div className="mobile-preview-title">
@@ -139,7 +149,7 @@ export function WorkspacePreview() {
               </Button>
             </div>
           )}
-        </div>
+        </ActivePanel>
       </div>
       <p className="demo-disclosure">محیط واقعی تسک‌دون، با دادهٔ نمونه برای آشنایی با محصول</p>
     </div>

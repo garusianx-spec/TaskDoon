@@ -1,0 +1,53 @@
+.journeyDeck,
+.taskCard {
+  display: grid;
+}
+
+.journeyDeck > [role='tabpanel'],
+.taskCard > div {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+.journeyDeck > [role='tabpanel'][hidden],
+.taskCard > [hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+.journeyDeck > [role='tabpanel']:not([hidden]) > [data-home-scene] {
+  animation: none;
+}
+
+.journeyDeck :global(.journey-live) {
+  display: block;
+  min-block-size: 2lh;
+  margin: 12px 0 0;
+}
+
+.cta :global(.marketing-button) {
+  transition:
+    background 160ms ease-out,
+    color 160ms ease-out,
+    translate 120ms ease-out;
+}
+
+.cta :global(.marketing-button):active {
+  translate: 0 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .panel {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .cta :global(.marketing-button) {
+    transition: none;
+  }
+
+  .cta :global(.marketing-button):active {
+    translate: none;
+  }
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { PublishedSiteDocument, SiteMediaRef, SiteSection } from '@taskin/contracts';
 import { asText, shouldOptimizeSiteImage, siteDate, siteMediaHref, sitePath } from '@/lib/site-utils';
@@ -12,6 +13,8 @@ import { ProductJourney } from '@/features/marketing/components/ProductJourney';
 import { WorkspacePreview } from '@/features/marketing/components/WorkspacePreview';
 import { BlogCard } from './BlogCard';
 import { HomeFeatureGrid } from './HomeFeatureGrid';
+import { HomeHeroMotion } from './HomeMotion';
+import motionStyles from './HomeMotion.module.css';
 import { trackCtaClick } from '@/lib/analytics';
 
 const FEATURE_PREVIEWS = new Map([
@@ -34,10 +37,18 @@ function Media({ media, priority = false }: { media: SiteMediaRef; priority?: bo
     />
   ) : null;
 }
-function Actions({ section, isHero = false }: { section: SiteSection; isHero?: boolean }) {
+function Actions({
+  section,
+  isHero = false,
+  animate,
+}: {
+  section: SiteSection;
+  isHero?: boolean;
+  animate: boolean;
+}) {
   return (
     <div className="home-actions-wrap">
-      <div className="marketing-actions home-actions">
+      <div className={`marketing-actions home-actions ${animate ? motionStyles.cta : ''}`}>
         {section.cta && (
           <SiteLink
             href={section.cta.href === '/feed' ? '/feed?intent=signup' : section.cta.href}
@@ -131,13 +142,21 @@ export function HomeSection({
   documents: PublishedSiteDocument[];
   isPrimary: boolean;
 }) {
+  const isHome = usePathname() === '/';
   const items = section.items ?? [];
   const wrap = (children: ReactNode, className = '') => (
     <section id={section.id} className={`home-section home-${section.type} ${className}`}>
       <div className="home-container">{children}</div>
     </section>
   );
-  if (section.type === 'hero')
+  if (section.type === 'hero') {
+    const preview = section.media ? (
+      <div className="home-authored-hero-media">
+        <Media media={section.media} priority={isPrimary} />
+      </div>
+    ) : (
+      <WorkspacePreview animate={isHome} />
+    );
     return (
       <section id={section.id} className="home-hero">
         <div className="home-hero-ambient" aria-hidden="true" />
@@ -152,19 +171,15 @@ export function HomeSection({
               </div>
             )}
             <Heading section={section} hero={isPrimary} />
-            <Actions section={section} isHero={isPrimary} />
+            <Actions section={section} isHero={isPrimary} animate={isHome} />
           </div>
           <div className="home-preview-wrapper">
             <div className="home-preview-glow" aria-hidden="true" />
-            <div className="home-preview-card">
-              {section.media ? (
-                <div className="home-authored-hero-media">
-                  <Media media={section.media} priority={isPrimary} />
-                </div>
-              ) : (
-                <WorkspacePreview />
-              )}
-            </div>
+            {isHome && isPrimary ? (
+              <HomeHeroMotion>{preview}</HomeHeroMotion>
+            ) : (
+              <div className="home-preview-card">{preview}</div>
+            )}
           </div>
           <div className="home-metrics-bar" role="region" aria-label="شاخص‌های عملکردی تسک‌دون">
             <div className="home-metric-item">
@@ -185,11 +200,12 @@ export function HomeSection({
         </div>
       </section>
     );
+  }
   if (section.type === 'steps' && section.data?.workflow === 'message-to-task')
     return wrap(
       <>
         <Heading section={section} />
-        <ProductJourney />
+        <ProductJourney animate={isHome} />
       </>,
       'home-workflow',
     );
@@ -210,7 +226,7 @@ export function HomeSection({
         </div>
       </>,
     );
-  if (section.type === 'feature-grid' && section.data?.presentation === 'home-feature-grid')
+  if (isHome && section.type === 'feature-grid' && section.data?.presentation === 'home-feature-grid')
     return wrap(
       <>
         <Heading section={section} />
@@ -259,7 +275,7 @@ export function HomeSection({
     return wrap(
       <>
         <Heading section={section} />
-        <ProductJourney />
+        <ProductJourney animate={isHome} />
       </>,
       'home-workflow',
     );
@@ -267,7 +283,7 @@ export function HomeSection({
     return wrap(
       <>
         <Heading section={section} />
-        <WorkspacePreview />
+        <WorkspacePreview animate={isHome} />
       </>,
     );
   if (section.type === 'video') {
@@ -276,7 +292,7 @@ export function HomeSection({
       return wrap(
         <>
           <Heading section={section} />
-          <ProductJourney />
+          <ProductJourney animate={isHome} />
         </>,
         'home-workflow',
       );
@@ -373,7 +389,7 @@ export function HomeSection({
       <>
         <div className="home-section-title-row">
           <Heading section={section} />
-          <Actions section={section} />
+          <Actions section={section} animate={isHome} />
         </div>
         <div className="home-articles">
           {articles.map((article) =>
@@ -423,7 +439,7 @@ export function HomeSection({
     return wrap(
       <div className="home-closing">
         <Heading section={section} />
-        <Actions section={section} />
+        <Actions section={section} animate={isHome} />
       </div>,
     );
   return null;
