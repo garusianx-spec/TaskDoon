@@ -51,9 +51,10 @@ export function useFocusTrap(
       (first ?? container).focus();
     };
 
-    // Defer one frame so the element is painted (and any entry animation has started)
-    // before focus lands on it.
-    const frame = requestAnimationFrame(focusFirst);
+    // Let the entry animation start without stealing a field the user already focused.
+    const frame = requestAnimationFrame(() => {
+      if (!container.contains(document.activeElement)) focusFirst();
+    });
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Tab') return;

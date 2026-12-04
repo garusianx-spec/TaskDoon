@@ -227,9 +227,48 @@ try {
   const addresses = dialog.getByLabel('ایمیل یا شماره موبایل');
   await addresses.fill(guestPhone);
   await dialog.getByLabel('نام و نام خانوادگی').fill('همکار آزمایشی');
+  await owner.screenshot({ path: `${out}/invite-form-1440.png` });
+  const invitationUrl = /\/api\/v1\/workspaces\/[^/]+\/invitations$/;
+  let originalRequest;
+  const loseFirstInvitationResponse = async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    originalRequest = route.request();
+    const committed = await route.fetch();
+    await route.fulfill({ status: committed.status(), contentType: 'application/json', body: '{' });
+  };
+  await owner.route(invitationUrl, loseFirstInvitationResponse);
   const beforeInvite = logSize();
-  await dialog.getByRole('button', { name: 'ارسال دعوت‌نامه' }).click();
+  const send = dialog.getByRole('button', { name: 'ارسال دعوت‌نامه' });
+  await send.click();
+  check(
+    (await visible(dialog.getByRole('alert').filter({ hasText: 'دعوت‌نامه ثبت نشد' }))) &&
+      (await addresses.inputValue()) === guestPhone &&
+      (await dialog.getByLabel('نام و نام خانوادگی').inputValue()) === 'همکار آزمایشی',
+    'a missing invitation response keeps the full draft available to retry',
+  );
+  await owner.unroute(invitationUrl, loseFirstInvitationResponse);
+  const retryRequests = [];
+  const recordInvitation = (request) => {
+    if (request.method() === 'POST' && invitationUrl.test(request.url())) retryRequests.push(request);
+  };
+  owner.on('request', recordInvitation);
+  await send.evaluate((button) => {
+    button.click();
+    button.click();
+  });
   const link = await smsAfter(beforeInvite, INVITE, 'invitation link');
+  await dialog.getByRole('heading', { name: 'دعوت‌نامه ثبت شد' }).waitFor();
+  owner.off('request', recordInvitation);
+  check(
+    retryRequests.length === 1 &&
+      Boolean(originalRequest?.headers()['idempotency-key']) &&
+      retryRequests[0].headers()['idempotency-key'] === originalRequest.headers()['idempotency-key'] &&
+      retryRequests[0].postData() === originalRequest.postData() &&
+      retryRequests[0].postDataJSON().recipients.length === 1,
+    'a double click retries once with the same invitation details and idempotency key',
+  );
+  await owner.screenshot({ path: `${out}/invite-confirmation-1440.png` });
+  await dialog.getByRole('button', { name: 'بستن پنجره' }).click();
   check(
     /^\/invite\/[A-Za-z0-9_-]+$/.test(new URL(link).pathname),
     'the invitation SMS carries a canonical join link',

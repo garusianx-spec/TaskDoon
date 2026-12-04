@@ -181,13 +181,8 @@ export function OverlayHost() {
           ? { onRevoke: (invitationId: string) => dispatch({ type: 'revoke-invitation', invitationId }) }
           : {})}
         onSubmit={async (draft, commandId) => {
-          if (live) {
-            const result = await live.store.inviteMembers(draft, commandId);
-            if (result.rejected.length === 0) close();
-            return result;
-          }
+          if (live) return live.store.inviteMembers(draft, commandId);
           dispatch({ type: 'invite-members', draft, invitedById: currentUser.id });
-          close();
         }}
       />
 
