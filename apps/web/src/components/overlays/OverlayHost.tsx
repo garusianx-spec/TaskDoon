@@ -261,8 +261,8 @@ export function OverlayHost() {
         profile={state.profile}
         onClose={close}
         onOpenSecurity={() => open({ kind: 'security' })}
-        onSave={async (fullName, profile) => {
-          await saveProfile(fullName, profile);
+        onSave={async (fullName, profile, details) => {
+          await saveProfile(fullName, profile, details);
           close();
         }}
       />

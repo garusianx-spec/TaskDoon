@@ -1,17 +1,17 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { PresenceState, ProfileSettings, User } from '@taskin/contracts';
-import { PRESENCE_OPTIONS, departmentName, roleLabel } from '@/data/reference';
+import type { DepartmentId, PresenceState, ProfileSettings, User } from '@taskin/contracts';
+import { DEPARTMENTS, PRESENCE_OPTIONS, roleLabel } from '@/data/reference';
 import { cn } from '@/lib/utils';
 import { ProfileAvatar } from '@/features/account/components/ProfileAvatar';
 import { ProfilePhotoControl } from '@/features/account/components/ProfilePhotoControl';
-import { profileNameError } from '@/features/account/lib/profile-name';
+import { profileEmailError, profileNameError } from '@/features/account/lib/profile-name';
 import { problemMessage } from '@/lib/api-problem';
 import { toPersianDigits } from '@taskin/jalali';
 import { useResetOnOpen } from '@/hooks/useResetOnOpen';
 import { useRovingFocus } from '@/hooks/useRovingFocus';
-import { Badge, Button, Input, Modal } from '@/components/ui';
+import { Badge, Button, Input, Modal, Select } from '@/components/ui';
 import { CloseIcon, InfoCircleIcon, ShieldIcon, UserIcon } from '@/components/icons';
 
 export interface ProfileModalProps {
@@ -19,7 +19,11 @@ export interface ProfileModalProps {
   readonly user: User;
   readonly profile: ProfileSettings;
   readonly onClose: () => void;
-  readonly onSave: (fullName: string, profile: ProfileSettings) => Promise<void>;
+  readonly onSave: (
+    fullName: string,
+    profile: ProfileSettings,
+    details?: { readonly email: string | null; readonly department: DepartmentId },
+  ) => Promise<void>;
   readonly onOpenSecurity: () => void;
 }
 
@@ -33,24 +37,33 @@ const PRESENCE_DOT: Readonly<Record<PresenceState, string>> = {
   offline: 'bg-gray-400',
 };
 
+const DEPARTMENT_OPTIONS = DEPARTMENTS.map((entry) => ({ value: entry.id, label: entry.name }));
+
 /**
- * Account name and workspace availability. Save awaits confirmation and keeps failed edits.
+ * Account name, organizational email, department, and workspace availability. Save awaits confirmation and keeps failed edits.
  */
 export function ProfileModal({ open, user, profile, onClose, onSave, onOpenSecurity }: ProfileModalProps) {
   const [presence, setPresence] = useState<PresenceState>(profile.presence);
   const [statusMessage, setStatusMessage] = useState(profile.statusMessage);
   const [fullName, setFullName] = useState(user.fullName);
+  const [email, setEmail] = useState(user.email ?? '');
+  const [department, setDepartment] = useState<DepartmentId>(user.department);
   const [nameError, setNameError] = useState<string>();
+  const [emailError, setEmailError] = useState<string>();
   const [saveError, setSaveError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
 
   useResetOnOpen(open, () => {
     setPresence(profile.presence);
     setStatusMessage(profile.statusMessage);
     setFullName(user.fullName);
+    setEmail(user.email ?? '');
+    setDepartment(user.department);
     setNameError(undefined);
+    setEmailError(undefined);
     setSaveError(undefined);
   });
 
@@ -69,11 +82,21 @@ export function ProfileModal({ open, user, profile, onClose, onSave, onOpenSecur
       setNameError(error);
       return;
     }
+    const nextEmailError = profileEmailError(email);
+    if (nextEmailError) {
+      emailRef.current?.focus();
+      setEmailError(nextEmailError);
+      return;
+    }
     busy.current = true;
     setSaving(true);
     setSaveError(undefined);
     try {
-      await onSave(fullName.trim(), { presence, statusMessage: statusMessage.trim() });
+      await onSave(
+        fullName.trim(),
+        { presence, statusMessage: statusMessage.trim() },
+        { email: email.trim() || null, department },
+      );
     } catch (error) {
       setSaveError(problemMessage(error, 'ذخیره پروفایل ممکن نشد. دوباره تلاش کنید.'));
     } finally {
@@ -91,7 +114,7 @@ export function ProfileModal({ open, user, profile, onClose, onSave, onOpenSecur
       onClose={close}
       size="md"
       title="پروفایل من"
-      description="نام نمایشی، وضعیت حضور و پیامی که همکاران کنار نام شما می‌بینند."
+      description="نام و نام خانوادگی، وضعیت حضور و پیامی که همکاران کنار نام شما می‌بینند."
       icon={<UserIcon size={20} />}
       footer={
         <>
@@ -137,7 +160,7 @@ export function ProfileModal({ open, user, profile, onClose, onSave, onOpenSecur
 
           <Input
             ref={nameRef}
-            label="نام نمایشی"
+            label="نام و نام خانوادگی"
             name="fullName"
             autoComplete="name"
             required
@@ -159,20 +182,43 @@ export function ProfileModal({ open, user, profile, onClose, onSave, onOpenSecur
             </p>
           )}
 
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              ref={emailRef}
+              label="ایمیل سازمانی"
+              name="email"
+              type="email"
+              dir="ltr"
+              autoComplete="email"
+              placeholder="name@company.ir"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setEmailError(undefined);
+                setSaveError(undefined);
+              }}
+              onFocus={() => setEmailError(undefined)}
+              onBlur={() => setEmailError(profileEmailError(email))}
+              error={emailError}
+            />
+            <Select
+              label="دپارتمان"
+              hideLabel={false}
+              options={DEPARTMENT_OPTIONS}
+              value={department}
+              onValueChange={(next) => {
+                setDepartment(next);
+                setSaveError(undefined);
+              }}
+            />
+          </div>
+
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <ProfileField label="ایمیل سازمانی">
-              {user.email ? (
-                <span className="latin-inline">{user.email}</span>
-              ) : (
-                <span className="text-fg-quaternary">ثبت نشده</span>
-              )}
-            </ProfileField>
             <ProfileField label="تلفن همراه">
               <bdi dir="ltr" className="numeric">
                 {toPersianDigits(user.phone)}
               </bdi>
             </ProfileField>
-            <ProfileField label="دپارتمان">{departmentName(user.department)}</ProfileField>
             <ProfileField label="نقش در فضای کاری">{roleLabel(user.role)}</ProfileField>
           </dl>
 
@@ -265,7 +311,8 @@ export function ProfileModal({ open, user, profile, onClose, onSave, onOpenSecur
           <div className="flex items-start gap-2.5 rounded-lg border border-secondary bg-surface p-3">
             <InfoCircleIcon size={18} className="mt-0.5 shrink-0 text-fg-quaternary" />
             <p className="flex-1 text-caption text-fg-tertiary">
-              نام نمایشی متعلق به حساب شماست. ایمیل، سمت و دپارتمان از فهرست اعضای سازمان خوانده می‌شوند.
+              نام و نام خانوادگی و ایمیل سازمانی متعلق به حساب شما هستند. نقش در فضای کاری از تنظیمات اعضا
+              خوانده می‌شود.
             </p>
             <Button
               size="xs"

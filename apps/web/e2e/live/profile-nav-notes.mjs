@@ -14,7 +14,7 @@ export async function verifyProfileNavNotes(page, { runId }) {
   );
   await openProfile();
   const profile = page.getByRole('dialog', { name: 'پروفایل من' });
-  const name = profile.getByRole('textbox', { name: 'نام نمایشی' });
+  const name = profile.getByRole('textbox', { name: 'نام و نام خانوادگی' });
   const originalName = await name.inputValue();
   const editedName = `نام آزمون ${runId}`;
   let releaseName;

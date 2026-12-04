@@ -25,7 +25,7 @@ try {
   };
   await openProfile();
   let profile = page.getByRole('dialog', { name: 'پروفایل من' });
-  let name = profile.getByRole('textbox', { name: 'نام نمایشی' });
+  let name = profile.getByRole('textbox', { name: 'نام و نام خانوادگی' });
   await name.fill('  ');
   await profile.getByRole('button', { name: 'ذخیره تغییرات' }).click();
   check(
@@ -65,7 +65,7 @@ try {
   );
   await openProfile();
   profile = page.getByRole('dialog', { name: 'پروفایل من' });
-  name = profile.getByRole('textbox', { name: 'نام نمایشی' });
+  name = profile.getByRole('textbox', { name: 'نام و نام خانوادگی' });
   check((await name.inputValue()) === 'پرنیان آزمون', 'reopening profile retains the trimmed saved name');
   await name.fill('نام ذخیره‌نشده');
   await profile.getByRole('button', { name: 'انصراف' }).click();

@@ -47,6 +47,7 @@ import {
   type TransferOwnershipBody,
   type UpdateDepartmentBody,
   type UpdateMemberBody,
+  type UpdateMyDepartmentBody,
   type UpdatePresenceBody,
   type UpdateRolePermissionsBody,
   type UpdateWorkspaceBody,
@@ -216,6 +217,21 @@ export class UpdatePresenceDto implements UpdatePresenceBody {
   @IsString()
   @MaxLength(80)
   readonly statusMessage?: string;
+}
+
+export class UpdateMyDepartmentDto implements UpdateMyDepartmentBody {
+  @ApiPropertyOptional({ type: String, nullable: true, format: 'uuid' })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  readonly departmentId?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 80 })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(80)
+  readonly departmentName?: string | null;
 }
 
 export class MemberViewDto implements MemberView {
