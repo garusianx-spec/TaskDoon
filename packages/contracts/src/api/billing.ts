@@ -83,6 +83,24 @@ export interface PaymentGateway {
 /** `POST /workspaces/:workspaceId/billing/payments`: the plan to pay for. */
 export interface CreatePaymentBody {
   readonly planId: string;
+  /** Together, the displayed price and mode opt in to returning to the workspace billing page. */
+  readonly expectedAmount?: number;
+  readonly expectedSandbox?: boolean;
+}
+
+export interface PaymentOfferView {
+  readonly planId: string;
+  readonly name: string;
+  readonly amount: number;
+  readonly currency: 'IRR';
+  readonly sandbox: boolean;
+}
+
+export interface PaymentStatusView {
+  readonly status: PaymentTransactionStatus;
+  readonly sandbox: boolean;
+  readonly amount: number;
+  readonly currency: 'IRR' | 'IRT';
 }
 
 /** Where to send the browser after the gateway redirects back. */

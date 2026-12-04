@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
 import {
@@ -17,7 +18,9 @@ import {
   type PaymentCheckoutView,
   type PaymentTransactionStatus,
 } from '@taskin/contracts';
-import { IsString, Matches } from 'class-validator';
+import type { Response } from 'express';
+import { IsBoolean, IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { ApiError } from '../../platform/http/api-error.js';
 import { Idempotent } from '../../platform/http/idempotency.js';
 import { Public } from '../../platform/http/public.js';
 import type { AuthPrincipal } from '../../platform/http/request.js';
@@ -29,6 +32,17 @@ class CheckoutDto implements CreatePaymentBody {
   @IsString()
   @Matches(/^[a-z0-9-]{1,32}$/)
   readonly planId!: string;
+
+  @ApiProperty({ required: false, minimum: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  readonly expectedAmount?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  readonly expectedSandbox?: boolean;
 }
 
 class PaymentCheckoutDto implements PaymentCheckoutView {
@@ -67,7 +81,25 @@ export class BillingController {
     @CurrentAuth() auth: AuthPrincipal,
     @Body() body: CheckoutDto,
   ) {
-    return this.billing.checkout(workspaceId, auth.userId, body.planId);
+    return this.billing.checkout(workspaceId, auth.userId, body);
+  }
+
+  @Authenticated()
+  @Header('Cache-Control', 'no-store')
+  @Get('workspaces/:workspaceId/billing/offer')
+  offer(@Param('workspaceId', ParseUUIDPipe) workspaceId: string, @CurrentAuth() auth: AuthPrincipal) {
+    return this.billing.offer(workspaceId, auth.userId);
+  }
+
+  @Authenticated()
+  @Header('Cache-Control', 'no-store')
+  @Get('workspaces/:workspaceId/billing/payments/:transactionId')
+  status(
+    @Param('workspaceId', ParseUUIDPipe) workspaceId: string,
+    @Param('transactionId', ParseUUIDPipe) transactionId: string,
+    @CurrentAuth() auth: AuthPrincipal,
+  ) {
+    return this.billing.status(workspaceId, auth.userId, transactionId);
   }
 
   @Authenticated()
@@ -87,13 +119,16 @@ export class BillingController {
   @Get('billing/zibal/callback')
   @Header('Cache-Control', 'no-store')
   @Header('Referrer-Policy', 'no-referrer')
-  callback(
+  async callback(
     @Query('workspaceId', ParseUUIDPipe) workspaceId: string,
     @Query('transactionId', new ParseUUIDPipe({ version: '4' })) transactionId: string,
     @Query('signature') signature: string,
     @Query('trackId') trackId: string,
     @Query('success') success: string,
+    @Query('returnToApp') returnToApp: unknown,
+    @Res() response: Response,
   ) {
+    response.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
     // Zibal also appends optional fields, which are deliberately ignored.
     if (
       typeof signature !== 'string' ||
@@ -103,6 +138,21 @@ export class BillingController {
       (success !== '0' && success !== '1')
     )
       throw new BadRequestException('Invalid Zibal callback');
-    return this.billing.callback(workspaceId, transactionId, signature, trackId, success);
+    try {
+      const settlement = await this.billing.callback(workspaceId, transactionId, signature, trackId, success);
+      if (returnToApp !== '1') {
+        response.json(settlement);
+        return;
+      }
+    } catch (error) {
+      // The authenticated result page keeps the transaction recoverable after a verification outage.
+      if (
+        returnToApp !== '1' ||
+        !(error instanceof ApiError) ||
+        (error.code !== 'PAYMENT_FAILED' && error.code !== 'PAYMENT_UNAVAILABLE')
+      )
+        throw error;
+    }
+    response.redirect(303, this.billing.browserReturnUrl(workspaceId, transactionId));
   }
 }

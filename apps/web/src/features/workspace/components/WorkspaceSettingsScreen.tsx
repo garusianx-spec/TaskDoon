@@ -7,13 +7,14 @@ import { useOverlays } from '@/components/overlays/context';
 import { GridIcon, ShieldIcon } from '@/components/icons';
 import { formatCount } from '@/lib/format';
 import { workspaceRoutes } from '@/lib/workspace-navigation';
-import { useWorkspace } from '@/store/WorkspaceProvider';
+import { useLive, useWorkspace } from '@/store/WorkspaceProvider';
 import { userById } from '@/store/selectors';
 import { WorkspaceAvatar } from '@/features/workspace/components/WorkspaceAvatar';
 
 export function WorkspaceSettingsScreen() {
   const { activeWorkspace, currentUser, isWorkspaceOwner, state } = useWorkspace();
   const { open } = useOverlays();
+  const live = useLive();
   const owner = userById(activeWorkspace.ownerId);
   const canViewRoles = isWorkspaceOwner || state.permissions[currentUser.role].members.view;
 
@@ -41,6 +42,9 @@ export function WorkspaceSettingsScreen() {
           <NavigationList id="workspace-management" title="مدیریت">
             {canViewRoles && (
               <NavigationRow href="/settings/roles" label="نقش‌ها و سطوح دسترسی" Icon={ShieldIcon} />
+            )}
+            {isWorkspaceOwner && live && (
+              <NavigationRow href={workspaceRoutes.workspaceBilling} label="خرید بسته" Icon={GridIcon} />
             )}
             <NavigationRow
               label="مدیریت فضای کاری"

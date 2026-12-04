@@ -1,4 +1,4 @@
-import type { PublishedSiteDocument } from '@taskin/contracts';
+import type { PublishedSiteDocument, SiteSection } from '@taskin/contracts';
 import { asText, siteDate, siteHref, sitePath } from '@/lib/site-utils';
 import { getSiteSettings, safeCanonical, siteOrigin } from '@/lib/site-public';
 import { SectionRenderer, DocumentCards, RichText } from '@/features/marketing/components/Sections';
@@ -19,8 +19,10 @@ export async function DocumentPage({
   const path = sitePath(document) ?? '/';
   const canonical = safeCanonical(document.seo.canonical, origin, path);
   const name = asText(settings.siteName, 'تسک‌دون');
+  const pricingPage = document.kind === 'page' && document.slug === 'pricing';
   const sections = document.sections
     .filter((section) => section.visible)
+    .map((section) => (pricingPage ? updateLegacyPricingCopy(section) : section))
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   const firstHero = sections.findIndex((section) => section.type === 'hero' && Boolean(section.title));
   const demoForm =
@@ -168,7 +170,7 @@ export async function DocumentPage({
               : {}),
             data: {
               ...(document.kind === 'page' && document.slug === 'faq' ? { searchable: true } : {}),
-              ...(document.kind === 'page' && document.slug === 'pricing' ? { comparison: true } : {}),
+              ...(pricingPage ? { comparison: true } : {}),
               ...section.data,
             },
           }}
@@ -270,4 +272,32 @@ export async function DocumentPage({
         )}
     </>
   );
+}
+
+/** Older published seed content is persisted independently from the application release. */
+function updateLegacyPricingCopy(section: SiteSection): SiteSection {
+  if (
+    section.id === 'pricing-plans' &&
+    section.description ===
+      'قیمت و شرایط پلن‌های پولی پس از هماهنگی اعلام می‌شود. ثبت درخواست، اشتراک پولی را فعال نمی‌کند.'
+  ) {
+    return {
+      ...section,
+      description:
+        'بسته و مبلغ قابل پرداخت در مرحلهٔ خرید مشخص است. برای شرایط پلن سازمانی با فروش هماهنگ کنید.',
+    };
+  }
+  if (
+    section.id === 'pricing-transparency' &&
+    section.body?.includes('پرداخت آنلاین و فعال‌سازی خودکار اشتراک پولی در این وب‌سایت ارائه نمی‌شود.')
+  ) {
+    return {
+      ...section,
+      body: section.body.replace(
+        'پرداخت آنلاین و فعال‌سازی خودکار اشتراک پولی در این وب‌سایت ارائه نمی‌شود.',
+        'اگر درگاه فعال باشد، مالک فضای کاری می‌تواند بستهٔ قابل خرید و مبلغ آن را در مرحلهٔ خرید بررسی کند.',
+      ),
+    };
+  }
+  return section;
 }

@@ -331,7 +331,7 @@ export function PricingPlans({
           </div>
 
           <SiteLink
-            href={`/feed?intent=signup&plan=pro&users=${currentTier.users}`}
+            href="/more/workspace/billing"
             onClick={() => {
               trackSelectProPlan({
                 planId: 'team',
@@ -341,11 +341,14 @@ export function PricingPlans({
                 billingCycle: yearly ? 'yearly' : 'monthly',
               });
             }}
-            className="marketing-button marketing-button-primary mb-8 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-brand-solid px-6 font-semibold text-white shadow-md transition-all duration-200 hover:bg-brand-solid-hover hover:shadow-lg"
+            className="marketing-button marketing-button-primary mb-2 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-brand-solid px-6 font-semibold text-white shadow-md transition-all duration-200 hover:bg-brand-solid-hover hover:shadow-lg"
           >
-            <span>ارتقا آنلاین ({currentTier.label})</span>
+            <span>مشاهدهٔ بستهٔ قابل خرید</span>
             <Arrow />
           </SiteLink>
+          <p className="mb-6 text-sm text-zinc-400">
+            بسته و مبلغ قابل پرداخت در مرحلهٔ خرید نمایش داده می‌شود.
+          </p>
 
           <ul className="flex-1 space-y-3.5 text-sm text-zinc-200">
             <li className="flex items-center gap-2.5">
