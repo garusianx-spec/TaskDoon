@@ -191,7 +191,7 @@ export class InvitationsService {
                     name: candidate.name ?? DEFAULT_SMS_RECIPIENT_NAME,
                     inviter,
                     workspace: workspace.name,
-                    link,
+                    link: this.box.seal(token),
                   },
                   sealed: ['link'],
                   invitation: { workspaceId: actor.workspaceId, id: row.id, attempt: 1 },
@@ -277,6 +277,7 @@ export class InvitationsService {
         .from(workspaces)
         .where(eq(workspaces.id, actor.workspaceId));
       if (!workspace) throw ApiError.notFound('The workspace');
+      const token = new URL(this.box.open(invitation.smsLinkSealed)).pathname.split('/').at(-1)!;
       const attempt = delivery.attemptCount + 1;
       const name = invitation.smsAttempts?.[0]?.recipientName?.trim() || DEFAULT_SMS_RECIPIENT_NAME;
       const inviter = await this.inviterDisplayName(tx, invitation.invitedBy);
@@ -302,7 +303,7 @@ export class InvitationsService {
             name,
             inviter,
             workspace: workspace.name,
-            link: invitation.smsLinkSealed,
+            link: this.box.seal(token),
           },
           sealed: ['link'],
           invitation: { workspaceId: actor.workspaceId, id: invitationId, attempt },

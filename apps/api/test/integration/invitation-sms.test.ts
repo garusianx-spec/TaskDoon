@@ -10,7 +10,6 @@ import {
   bearer,
   createTestApp,
   idempotencyKey,
-  invitationToken,
   localForm,
   ownerWithWorkspace,
   randomPhone,
@@ -130,7 +129,7 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
       NAME: 'همکار نمونه',
       INVITER: 'مالک فضای کاری',
       WORKSPACE: workspace.name,
-      LINK: expect.stringMatching(/^https:\/\/app\.taskin\.test\/invite\/[A-Za-z0-9_-]+$/),
+      LINK: expect.stringMatching(/^[A-Za-z0-9_-]+$/),
     });
     await coolDownElapsed(id);
     refused.delete(mobile);
@@ -192,7 +191,7 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
       expect.arrayContaining([
         { name: 'NAME', value: 'همکار' },
         { name: 'INVITER', value: 'مالک فضای کاری' },
-        { name: 'LINK', value: expect.stringMatching(/^https:/) },
+        { name: 'LINK', value: expect.stringMatching(/^[A-Za-z0-9_-]+$/) },
       ]),
     );
     expect(attempts[1]?.parameters).toEqual(attempts[0]?.parameters);
@@ -238,16 +237,12 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
     const result = await create([localForm(phone)], department.id);
     expect(result.body.created[0].departmentId).toBe(department.id);
     await flushSends();
-    const link = sent
+    const token = sent
       .find((entry) => entry.mobile === localForm(phone))
       ?.parameters.find((entry) => entry.name === 'LINK')?.value;
-    expect(new URL(link!).pathname).toMatch(/^\/invite\/[A-Za-z0-9_-]+$/);
+    expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
     const invitee = await signIn(t, phone);
-    const accepted = await t
-      .http()
-      .post('/api/v1/invitations/accept')
-      .set(bearer(invitee))
-      .send({ token: invitationToken(link) });
+    const accepted = await t.http().post('/api/v1/invitations/accept').set(bearer(invitee)).send({ token });
     expect(accepted.status).toBe(200);
     const membership = await t.admin.query(
       `select department_id from workspace_members where workspace_id = $1 and user_id = $2`,

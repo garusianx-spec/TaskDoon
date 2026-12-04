@@ -4,7 +4,6 @@ import {
   bearer,
   createTestApp,
   idempotencyKey,
-  invitationToken,
   localForm,
   ownerWithWorkspace,
   randomPhone,
@@ -21,7 +20,7 @@ describe('combined invitation creation contract audit', () => {
     await t?.close();
   });
 
-  it('queues both names and a sealed canonical invitation link', async () => {
+  it('queues both names and a sealed invitation token', async () => {
     const { owner, workspace } = await ownerWithWorkspace(t);
     const phone = randomPhone();
     const key = idempotencyKey();
@@ -43,12 +42,9 @@ describe('combined invitation creation contract audit', () => {
     expect(payload.tokens.name).toBe('همکار نمونه');
     expect(payload.tokens.inviter).toBe('مالک فضای کاری');
     expect(payload.tokens.workspace).toBe(workspace.name);
-    const link = new URL(new SecretBox(t.env.APP_ENCRYPTION_KEY).open(payload.tokens.link!));
-    expect(link.origin).toBe('https://taskdoone.ir');
-    expect(link.pathname).toMatch(/^\/invite\/[A-Za-z0-9_-]+$/);
-    expect(link.search).toBe('');
-    expect(link.hash).toBe('');
-    const token = invitationToken(link.toString());
+    const token = new SecretBox(t.env.APP_ENCRYPTION_KEY).open(payload.tokens.link!);
+    expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
+    const link = `https://taskdoone.ir/invite/${token}`;
     expect(JSON.stringify(payload)).not.toContain(token);
     const replay = await t
       .http()
@@ -64,7 +60,7 @@ describe('combined invitation creation contract audit', () => {
       name: 'همکار نمونه',
       inviter: 'مالک فضای کاری',
       workspace: workspace.name,
-      link: link.toString(),
+      link,
     });
     expect(sms.text).toContain('همکار نمونه عزیز،');
     const other = await signIn(t, randomPhone());
