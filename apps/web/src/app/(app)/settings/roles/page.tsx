@@ -23,10 +23,13 @@ export default function RolesSettingsPage() {
 
   const role = ROLES.find((entry) => entry.id === activeRole) ?? ROLES[0];
   const totalCells = PERMISSION_MODULES.length * PERMISSION_ACTIONS.length;
-  const canEditRoles = isWorkspaceOwner || state.permissions[currentUser.role].members.edit;
+  const memberPermissions = state.permissions[currentUser.role].members;
+  const canEditRoles = isWorkspaceOwner || (memberPermissions.view && memberPermissions.edit);
+  const ownRole = ROLES.find((entry) => entry.id === currentUser.role) ?? ROLES[0];
+  const ownAccess = state.permissions[currentUser.role];
   const currentRank = ROLES.find(({ id }) => id === currentUser.role)?.rank ?? Number.MAX_SAFE_INTEGER;
 
-  if (!role) return null;
+  if (!role || !ownRole) return null;
 
   return (
     <AppShell>
@@ -42,7 +45,9 @@ export default function RolesSettingsPage() {
             <div className="flex min-w-0 flex-col">
               <h1 className="text-heading-sm font-bold text-fg-primary">نقش‌ها و سطوح دسترسی</h1>
               <span className="text-caption text-fg-tertiary numeric">
-                {`${formatCount(ROLES.length)} نقش، ${formatCount(PERMISSION_MODULES.length)} ماژول، ${formatCount(totalCells)} دسترسی برای هر نقش`}
+                {canEditRoles
+                  ? `${formatCount(ROLES.length)} نقش، ${formatCount(PERMISSION_MODULES.length)} ماژول، ${formatCount(totalCells)} دسترسی برای هر نقش`
+                  : 'دسترسی‌های نقش شما در این فضای کاری'}
               </span>
             </div>
 
@@ -65,51 +70,81 @@ export default function RolesSettingsPage() {
           </div>
         </header>
 
-        <div className="mx-auto grid max-w-6xl gap-5 p-4 sm:p-6 lg:grid-cols-[17rem_1fr]">
-          <aside className="flex flex-col gap-3">
-            <h2 className="text-title-sm font-semibold text-fg-primary">سلسله‌مراتب نقش‌ها</h2>
-            <RoleList
-              roles={roles}
-              activeRole={activeRole}
-              onSelect={setActiveRole}
-              permissions={state.permissions}
-            />
+        {canEditRoles ? (
+          <div className="mx-auto grid max-w-6xl gap-5 p-4 sm:p-6 lg:grid-cols-[17rem_1fr]">
+            <aside className="flex flex-col gap-3">
+              <h2 className="text-title-sm font-semibold text-fg-primary">سلسله‌مراتب نقش‌ها</h2>
+              <RoleList
+                roles={roles}
+                activeRole={activeRole}
+                onSelect={setActiveRole}
+                permissions={state.permissions}
+              />
 
-            {canEditRoles && (
-              <div className="flex items-start gap-2 rounded-xl border border-secondary bg-surface p-3">
-                <InfoCircleIcon size={18} variant="twotone" className="mt-0.5 shrink-0 text-fg-brand" />
-                <p className="text-micro leading-5 text-fg-tertiary">
-                  تغییرات این صفحه بلافاصله ذخیره می‌شود. برای ویرایش گروهی چند نقش و اعمال بر دپارتمان‌ها از
-                  «ویرایش پیشرفته» استفاده کنید.
-                </p>
-              </div>
-            )}
-          </aside>
+              {canEditRoles && (
+                <div className="flex items-start gap-2 rounded-xl border border-secondary bg-surface p-3">
+                  <InfoCircleIcon size={18} variant="twotone" className="mt-0.5 shrink-0 text-fg-brand" />
+                  <p className="text-micro leading-5 text-fg-tertiary">
+                    تغییرات این صفحه بلافاصله ذخیره می‌شود. برای ویرایش گروهی چند نقش و اعمال بر دپارتمان‌ها
+                    از «ویرایش پیشرفته» استفاده کنید.
+                  </p>
+                </div>
+              )}
+            </aside>
 
-          <div className="min-w-0">
-            {role.locked && (
-              <Badge tone="warning" size="md" className="mb-3">
-                دسترسی‌های مالک سازمان ثابت است و قابل ویرایش نیست.
-              </Badge>
-            )}
+            <div className="min-w-0">
+              {role.locked && (
+                <Badge tone="warning" size="md" className="mb-3">
+                  دسترسی‌های مالک سازمان ثابت است و قابل ویرایش نیست.
+                </Badge>
+              )}
 
-            <PermissionMatrixTable
-              role={role}
-              permissions={state.permissions}
-              readOnly={!canEditRoles || (!isWorkspaceOwner && role.rank <= currentRank)}
-              onToggle={(module, action, value) =>
-                dispatch({ type: 'set-permission', role: role.id, module, action, value })
-              }
-              onToggleModule={(module, value) =>
-                dispatch({ type: 'set-module-permissions', role: role.id, module, value })
-              }
-              onToggleAction={(action, value) =>
-                dispatch({ type: 'set-action-permissions', role: role.id, action, value })
-              }
-              onToggleRole={(value) => dispatch({ type: 'set-role-permissions', role: role.id, value })}
-            />
+              <PermissionMatrixTable
+                role={role}
+                permissions={state.permissions}
+                readOnly={!canEditRoles || (!isWorkspaceOwner && role.rank <= currentRank)}
+                onToggle={(module, action, value) =>
+                  dispatch({ type: 'set-permission', role: role.id, module, action, value })
+                }
+                onToggleModule={(module, value) =>
+                  dispatch({ type: 'set-module-permissions', role: role.id, module, value })
+                }
+                onToggleAction={(action, value) =>
+                  dispatch({ type: 'set-action-permissions', role: role.id, action, value })
+                }
+                onToggleRole={(value) => dispatch({ type: 'set-role-permissions', role: role.id, value })}
+              />
+            </div>
           </div>
-        </div>
+        ) : (
+          <section aria-labelledby="own-workspace-role" className="mx-auto max-w-3xl p-4 sm:p-6">
+            <div className="rounded-xl border border-secondary bg-surface p-4 sm:p-6">
+              <h2 id="own-workspace-role" className="text-title-sm font-semibold text-fg-primary">
+                {ownRole.name}
+              </h2>
+              <p className="mt-1 text-body-sm text-fg-secondary">{ownRole.description}</p>
+              <ul className="mt-4 divide-y divide-secondary">
+                {PERMISSION_MODULES.map((module) => {
+                  const allowed = PERMISSION_ACTIONS.filter((action) => ownAccess[module.id][action.id]);
+                  if (allowed.length === 0) return null;
+                  return (
+                    <li key={module.id} className="py-2.5">
+                      <h3 className="text-body-sm font-medium text-fg-primary">{module.name}</h3>
+                      <p className="text-caption text-fg-secondary">
+                        {allowed.map((action) => action.name).join('، ')}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+              {!PERMISSION_MODULES.some((module) =>
+                PERMISSION_ACTIONS.some((action) => ownAccess[module.id][action.id]),
+              ) && (
+                <p className="mt-4 text-body-sm text-fg-secondary">دسترسی فعالی برای این نقش وجود ندارد.</p>
+              )}
+            </div>
+          </section>
+        )}
       </div>
 
       <RolePermissionsModal

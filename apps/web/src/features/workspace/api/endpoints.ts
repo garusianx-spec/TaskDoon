@@ -11,6 +11,7 @@ import type {
   InvitationView,
   ManualPresence,
   MemberView,
+  MyPermissions,
   RoleView,
   WorkspaceView,
   UpdateWorkspaceBody,
@@ -38,6 +39,8 @@ export const workspaceEndpoints = {
       http.delete<void>(`${workspacePath(workspaceId)}/members/${userId}`),
     setPresence: (workspaceId: string, presence: ManualPresence, statusMessage: string) =>
       http.patch<void>(`${workspacePath(workspaceId)}/me/presence`, { presence, statusMessage }),
+    myPermissions: (workspaceId: string) =>
+      http.get<MyPermissions>(`${workspacePath(workspaceId)}/me/permissions`),
     roles: (workspaceId: string) => http.get<RoleView[]>(`${workspacePath(workspaceId)}/roles`),
     invitations: (workspaceId: string) =>
       http.get<InvitationView[]>(`${workspacePath(workspaceId)}/invitations`),

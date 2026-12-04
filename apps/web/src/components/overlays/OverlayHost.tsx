@@ -193,15 +193,13 @@ export function OverlayHost() {
 
       <CreateWorkspaceModal
         open={active?.kind === 'workspace-create'}
-        requirePassword={live !== null && !hasPassword}
         onClose={close}
-        onSubmit={(draft, adminPassword) => {
+        onSubmit={(draft) => {
           dispatch({
             type: 'create-workspace',
             workspaceId: nextLocalId('ws'),
             draft,
             ownerId: currentUser.id,
-            ...(adminPassword ? { adminPassword } : {}),
           });
           close();
           goTo('/feed');

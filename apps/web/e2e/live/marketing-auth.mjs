@@ -305,11 +305,14 @@ try {
   await page.getByRole('textbox', { name: 'نام فضای کاری' }).waitFor();
   await capture('first-workspace');
   await page.getByRole('textbox', { name: 'نام فضای کاری' }).fill(`تیم طراحی ${marker}`);
-  await page.getByLabel('رمز مدیر', { exact: true }).fill(password);
+  check(
+    (await page.getByLabel('رمز مدیر', { exact: true }).count()) === 0,
+    'registration does not request a password',
+  );
   await page.getByRole('button', { name: 'ساخت فضای کاری', exact: true }).click();
   check(
     await visible(page.getByRole('navigation', { name: 'ناوبری اصلی' }), 30000),
-    'registration creates a real workspace through the existing owner-password flow',
+    'registration creates a real workspace using SMS authentication',
   );
   check(
     await page.evaluate(
@@ -319,6 +322,21 @@ try {
     ),
     'the authenticated workspace retains its saved theme',
   );
+  await page.getByRole('button', { name: /حساب کاربری/ }).click();
+  await page.getByRole('menuitem', { name: 'پروفایل من' }).click();
+  await page
+    .getByRole('dialog', { name: 'پروفایل من' })
+    .getByRole('button', { name: 'امنیت و ورود' })
+    .click();
+  const security = page.getByRole('dialog', { name: 'امنیت و ورود' });
+  await security.getByLabel('رمز عبور جدید', { exact: true }).fill(password);
+  await security.getByLabel('تکرار رمز عبور جدید', { exact: true }).fill(password);
+  await security.getByRole('button', { name: 'ذخیره رمز مدیر' }).click();
+  check(
+    await visible(security.getByText('رمز عبور با موفقیت تغییر کرد.')),
+    'the user opts into a password in account settings',
+  );
+  await page.keyboard.press('Escape');
   const oldToken = token;
   check(
     await page.evaluate((value) => !Object.values(localStorage).some((item) => item.includes(value)), token),

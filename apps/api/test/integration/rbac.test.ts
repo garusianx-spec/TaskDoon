@@ -7,6 +7,7 @@ import {
   createTestApp,
   ownerWithWorkspace,
   type Session,
+  signIn,
   stepUp,
   type TestApp,
 } from './harness.js';
@@ -215,20 +216,16 @@ describe('M1 checklist: RBAC', () => {
       expect(remove.body.code).toBe('OWNER_IMMUTABLE');
     });
 
-    it('role changes need a step-up; an admin needs a password', async () => {
+    it('requires a password step-up when the owner set a password, and can promote a passwordless member', async () => {
+      const target = await addMember(t, owner, workspace.id, 'member');
+      const url = `${base()}/members/${target.userId}`;
+      const unverified = await signIn(t, owner.phone);
+      const noStepUp = await t.http().patch(url).set(bearer(unverified)).send({ role: 'admin' });
+      expect(noStepUp.body.code).toBe('STEP_UP_REQUIRED');
       const stepped = await stepUp(t, owner);
-      const plain = await t
-        .http()
-        .patch(`${base()}/members/${member.userId}`)
-        .set(bearer(stepped))
-        .send({ role: 'admin' });
-      expect(plain.body.code).toBe('PASSWORD_REQUIRED');
-      const noStepUp = await t
-        .http()
-        .patch(`${base()}/members/${member.userId}`)
-        .set(bearer({ ...member, accessToken: member.accessToken }))
-        .send({ role: 'guest' });
-      expect(noStepUp.status).toBe(401);
+      const promoted = await t.http().patch(url).set(bearer(stepped)).send({ role: 'admin' });
+      expect(promoted.status).toBe(200);
+      expect(promoted.body.role).toBe('admin');
     });
 
     it('a manager assigns roles below their own, and a demotion bites at once', async () => {

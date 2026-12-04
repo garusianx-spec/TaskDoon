@@ -136,7 +136,10 @@ try {
     'a new account is asked for its first workspace',
   );
   await owner.getByRole('textbox', { name: 'نام فضای کاری' }).fill(workspaceName);
-  await owner.getByLabel('رمز مدیر', { exact: true }).fill('Taskin-2026!');
+  check(
+    (await owner.getByLabel('رمز مدیر', { exact: true }).count()) === 0,
+    'workspace creation does not require a password',
+  );
   await owner.getByRole('button', { name: 'ساخت فضای کاری' }).click();
   check(await visible(railOf(owner), 20_000), 'the workspace loads after it is created');
   check(
@@ -190,6 +193,27 @@ try {
   check(await visible(railOf(guest), 20_000), 'the guest lands on the desk');
   check(await visible(guest.getByText(workspaceName).first()), 'the guest is in the inviting workspace');
   await verifySettings(owner, guest, PNG);
+  const ownerPageBeforeRoles = owner.url();
+  const guestPageBeforeRoles = guest.url();
+  const guestViewportBeforeRoles = guest.viewportSize();
+  await owner.goto(`${base}/settings/roles`);
+  check(
+    await visible(owner.getByRole('button', { name: 'ویرایش پیشرفته' })),
+    'the owner keeps the role editor',
+  );
+  await owner.screenshot({ path: `${out}/live_roles_owner_1440.png` });
+  await owner.goto(ownerPageBeforeRoles);
+  await guest.setViewportSize({ width: 390, height: 844 });
+  await guest.goto(`${base}/settings/roles`);
+  check(
+    (await visible(guest.getByRole('heading', { name: 'عضو تیم', exact: true }))) &&
+      (await guest.getByRole('tablist', { name: 'نقش‌های سازمان' }).count()) === 0 &&
+      (await guest.getByRole('button', { name: 'ویرایش پیشرفته' }).count()) === 0,
+    'a member sees only their own role and cannot open the editor',
+  );
+  await guest.screenshot({ path: `${out}/live_roles_member_390.png` });
+  await guest.setViewportSize(guestViewportBeforeRoles);
+  await guest.goto(guestPageBeforeRoles);
 
   /* ------------------------------------------------ tasks: created by one, seen live by the other */
 
@@ -1030,7 +1054,10 @@ try {
   await owner.waitForURL('**/directory');
   await owner.getByRole('button', { name: `حذف ${guestName} از فضای کاری` }).click();
   dialog = owner.getByRole('dialog', { name: `حذف ${guestName} از فضای کاری` });
-  await dialog.getByLabel('رمز مدیر').fill('Taskin-2026!');
+  check(
+    (await dialog.getByLabel('رمز مدیر').count()) === 0,
+    'a passwordless owner is not asked for a password',
+  );
   // The row disappears optimistically. Wait for the durable removal before reloading,
   // otherwise navigation can interrupt the step-up → DELETE sequence.
   const memberRemoved = owner.waitForResponse(
@@ -1046,7 +1073,7 @@ try {
       async () => (await owner.getByRole('listitem').filter({ hasText: guestName }).count()) === 0,
       15_000,
     ),
-    'the owner removes the guest from the workspace (with the admin password)',
+    'the owner removes the guest after recent SMS authentication',
   );
   await railOf(owner).getByRole('link', { name: 'گفتگوها' }).click();
   await owner.waitForURL('**/chats');

@@ -12,11 +12,10 @@ import { userById } from '@/store/selectors';
 import { WorkspaceAvatar } from '@/features/workspace/components/WorkspaceAvatar';
 
 export function WorkspaceSettingsScreen() {
-  const { activeWorkspace, currentUser, isWorkspaceOwner, state } = useWorkspace();
+  const { activeWorkspace, isWorkspaceOwner } = useWorkspace();
   const { open } = useOverlays();
   const live = useLive();
   const owner = userById(activeWorkspace.ownerId);
-  const canViewRoles = isWorkspaceOwner || state.permissions[currentUser.role].members.view;
 
   return (
     <AppShell>
@@ -40,9 +39,7 @@ export function WorkspaceSettingsScreen() {
             </div>
           </section>
           <NavigationList id="workspace-management" title="مدیریت">
-            {canViewRoles && (
-              <NavigationRow href="/settings/roles" label="نقش‌ها و سطوح دسترسی" Icon={ShieldIcon} />
-            )}
+            <NavigationRow href="/settings/roles" label="نقش‌ها و سطوح دسترسی" Icon={ShieldIcon} />
             {isWorkspaceOwner && live && (
               <NavigationRow href={workspaceRoutes.workspaceBilling} label="خرید بسته" Icon={GridIcon} />
             )}

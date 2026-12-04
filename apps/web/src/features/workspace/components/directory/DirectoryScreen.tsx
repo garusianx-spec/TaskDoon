@@ -231,7 +231,7 @@ function DirectoryContent() {
 
       <RemoveMemberDialog
         member={removing}
-        requirePassword={live !== null}
+        requirePassword={live?.status.user?.hasPassword === true}
         onClose={() => setRemoving(null)}
         onConfirm={(password) => {
           if (removing)
