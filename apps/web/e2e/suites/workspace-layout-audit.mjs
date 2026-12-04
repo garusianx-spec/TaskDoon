@@ -71,8 +71,8 @@ try {
   check(ratio >= 4.5, 'role permission-count text exceeds 4.5:1');
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(base + '/tasks');
-  await page.getByRole('button', { name: 'نمایش ستون انجام شد', exact: true }).click();
   const done = page.getByRole('region', { name: 'ستون انجام شد', exact: true });
+  await done.scrollIntoViewIfNeeded();
   check(
     await eventually(async () => {
       const b = await done.boundingBox();
