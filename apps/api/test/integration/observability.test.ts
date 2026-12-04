@@ -711,6 +711,37 @@ describe('M1 checklist: audit trail and correlation', () => {
         .set('Cookie', operator.cookies)
         .set('X-CSRF-Token', operator.csrf)
         .set('Origin', ORIGIN);
+    const support = '/api/v1/support/tickets';
+    const openedTicket = await traced('post', support, support, (r) =>
+      r.set(bearer(user)).set('Idempotency-Key', idempotencyKey()).send({
+        subject: 'تیکت بررسی ردیابی',
+        category: 'technical',
+        priority: 'normal',
+        message: 'متن تیکت آزمایشی',
+      }),
+    );
+    const ticketId = openedTicket.body.id as string;
+    const staffTicket = '/api/v1/admin/support/tickets';
+    await traced('patch', `${staffTicket}/{id}/status`, `${staffTicket}/${ticketId}/status`, (r) =>
+      siteAuth(r).send({ status: 'reviewing' }),
+    );
+    await traced('post', `${staffTicket}/{id}/replies`, `${staffTicket}/${ticketId}/replies`, (r) =>
+      siteAuth(r).set('Idempotency-Key', idempotencyKey()).send({ message: 'در حال بررسی است.' }),
+    );
+    await traced('post', `${support}/{id}/replies`, `${support}/${ticketId}/replies`, (r) =>
+      r.set(bearer(user)).set('Idempotency-Key', idempotencyKey()).send({ message: 'ممنون.' }),
+    );
+    await traced('post', `${support}/{id}/close`, `${support}/${ticketId}/close`, (r) => r.set(bearer(user)));
+
+    const links = '/api/v1/admin/short-links';
+    const short = await traced('post', links, links, (r) =>
+      siteAuth(r).send({ targetUrl: 'https://example.test/audit' }),
+    );
+    await traced('patch', `${links}/{id}`, `${links}/${short.body.id}`, (r) =>
+      siteAuth(r).send({ isActive: false }),
+    );
+    await traced('delete', `${links}/{id}`, `${links}/${short.body.id}`, siteAuth);
+
     const site = '/api/v1/admin/site';
     const editorial = {
       title: 'صفحه ردیابی',

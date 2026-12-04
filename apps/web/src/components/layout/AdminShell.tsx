@@ -27,6 +27,7 @@ const SECTIONS = [
   { href: '/admin/roles', label: 'مدیریت دسترسی‌ها و مدیران', icon: ShieldIcon, roles: ['SUPER_ADMIN'] },
   { href: '/admin/site', label: 'مدیریت وب‌سایت', icon: ChartIcon },
   { href: '/admin/links', label: 'کوتاه‌کننده لینک', icon: LinkIcon, roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { href: '/admin/support', label: 'تیکت‌های پشتیبانی', icon: MessagesIcon, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { href: '/admin/audit', label: 'گزارش بازرسی', icon: ShieldIcon },
 ] as const;
 

@@ -175,9 +175,10 @@ try {
       }),
     );
     check(
-      rows.map(({ label }) => label).join('|') === 'تقویم|یادداشت‌ها|اعضا|حساب من|تنظیمات فضای کاری' &&
+      rows.map(({ label }) => label).join('|') ===
+        'تقویم|یادداشت‌ها|اعضا|حساب من|تنظیمات فضای کاری|پشتیبانی' &&
         rows.every(({ height, bottom }) => height >= 44 && bottom <= navTop),
-      at('all five full-row touch targets fit above the bottom bar'),
+      at('all six full-row touch targets, including support, fit above the bottom bar'),
     );
     await capture(page, 'more', width);
     const calendar = more.getByRole('link', { name: 'تقویم', exact: true });

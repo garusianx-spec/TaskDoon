@@ -1,6 +1,13 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { NavigationList, NavigationRow } from '@/components/layout/NavigationList';
-import { CalendarIcon, NotebookIcon, PeopleIcon, SettingsIcon, UserIcon } from '@/components/icons';
+import {
+  CalendarIcon,
+  MessagesIcon,
+  NotebookIcon,
+  PeopleIcon,
+  SettingsIcon,
+  UserIcon,
+} from '@/components/icons';
 import { workspaceRoutes } from '@/lib/workspace-navigation';
 
 export default function MorePage() {
@@ -22,6 +29,9 @@ export default function MorePage() {
                 label="تنظیمات فضای کاری"
                 Icon={SettingsIcon}
               />
+            </NavigationList>
+            <NavigationList id="more-support" title="راهنما">
+              <NavigationRow href={workspaceRoutes.support} label="پشتیبانی" Icon={MessagesIcon} />
             </NavigationList>
           </nav>
         </div>
