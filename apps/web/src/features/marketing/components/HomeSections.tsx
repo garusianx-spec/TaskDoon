@@ -15,6 +15,7 @@ import { BlogCard } from './BlogCard';
 import { HomeFeatureGrid } from './HomeFeatureGrid';
 import { HomeEntrance, HomeHeroMotion } from './HomeMotion';
 import { HomeFaq } from './HomeFaq';
+import { HomeTestimonialsCarousel } from './HomeTestimonialsCarousel';
 import motionStyles from './HomeMotion.module.css';
 import { trackCtaClick } from '@/lib/analytics';
 
@@ -337,13 +338,26 @@ export function HomeSection({
   if (section.type === 'logos')
     return items.length
       ? wrap(
-          <div className="marketing-logos">
-            {items.map((item, index) => (
-              <HomeEntrance enabled={isHome} asChild key={item.id ?? index} index={index} offset={8}>
-                <div>{item.media ? <Media media={item.media} /> : item.title}</div>
-              </HomeEntrance>
-            ))}
+          <div className={motionStyles.logosSection}>
+            {section.title && <p className={motionStyles.logosHeading}>{section.title}</p>}
+            <ul className={motionStyles.logosGrid}>
+              {items.map((item, index) => (
+                <HomeEntrance enabled={isHome} asChild key={item.id ?? index} index={index} offset={8}>
+                  <li className={motionStyles.logoItem}>
+                    {item.media ? (
+                      <Media media={item.media} />
+                    ) : (
+                      <>
+                        <StartupMark id={item.id} />
+                        <span>{item.title}</span>
+                      </>
+                    )}
+                  </li>
+                </HomeEntrance>
+              ))}
+            </ul>
           </div>,
+          'home-logos-section',
         )
       : null;
   if (section.type === 'testimonials')
@@ -353,20 +367,9 @@ export function HomeSection({
         ? wrap(
             <>
               <Heading section={section} />
-              <div className="home-published-quotes">
-                {items.map((item, index) => (
-                  <HomeEntrance enabled={isHome} key={item.id ?? index} index={index} asChild offset={8}>
-                    <figure>
-                      <blockquote>{item.description}</blockquote>
-                      <figcaption>
-                        {item.title}
-                        {item.label && <span>{item.label}</span>}
-                      </figcaption>
-                    </figure>
-                  </HomeEntrance>
-                ))}
-              </div>
+              <HomeTestimonialsCarousel items={items} animate={isHome} />
             </>,
+            'home-testimonials-section',
           )
         : wrap(<Trust animate={isHome} />, 'home-trust-section');
   if (section.type === 'pricing-preview')
@@ -471,4 +474,70 @@ export function HomeSection({
       </HomeEntrance>,
     );
   return null;
+}
+
+function StartupMark({ id }: { id?: string }) {
+  switch (id) {
+    case 'divar':
+      return (
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <rect x="4" y="4" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="13" y="4" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="4" y="13" width="16" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
+        </svg>
+      );
+    case 'digikala':
+      return (
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <path
+            d="M4 8.5A4.5 4.5 0 0 1 8.5 4h7A4.5 4.5 0 0 1 20 8.5v7a4.5 4.5 0 0 1-4.5 4.5h-7A4.5 4.5 0 0 1 4 15.5v-7Z"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          />
+          <path
+            d="M8.5 11.5c1.6 1.8 5.4 1.8 7 0"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case 'snapp':
+      return (
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <path
+            d="M12 4 19 8v8l-7 4-7-4V8l7-4Z"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+        </svg>
+      );
+    case 'tapsi':
+      return (
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <path d="M5 7h14M5 12h10M5 17h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'cafebazaar':
+      return (
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <path d="M6 9h12l-1 10H7L6 9Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M9 9a3 3 0 0 1 6 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    default:
+      return (
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8" />
+          <path
+            d="m9.5 14.5 5-5M10 9.5h4.5V14"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+  }
 }
