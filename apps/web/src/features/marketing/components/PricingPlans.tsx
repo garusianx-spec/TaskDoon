@@ -290,7 +290,11 @@ export function PricingPlans({
                 سهمیه ابری: {currentTier.storage}
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="انتخاب تعداد اعضای تیم">
+            <div
+              className="marketing-team-size grid grid-cols-4 gap-1.5"
+              role="group"
+              aria-label="انتخاب تعداد اعضای تیم"
+            >
               {TEAM_TIERS.map((tier, idx) => {
                 const selected = selectedTierIndex === idx;
                 return (

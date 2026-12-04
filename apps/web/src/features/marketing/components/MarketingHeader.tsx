@@ -6,6 +6,7 @@ import type { SiteLink as SiteLinkType } from '@taskin/contracts';
 import { MarketingLogo } from '@/features/marketing/components/MarketingLogo';
 import { SiteLink, Arrow } from '@/features/marketing/components/SiteLink';
 import { trackCtaClick } from '@/lib/analytics';
+import { cn } from '@/lib/utils';
 
 export function MarketingHeader({
   links,
@@ -33,7 +34,10 @@ export function MarketingHeader({
   }, [pathname]);
   return (
     <header
-      className={`marketing-header ${scrolled ? 'is-scrolled' : ''}`}
+      className={cn('marketing-header', {
+        'is-scrolled': scrolled,
+        'marketing-header--pricing': pathname === '/pricing',
+      })}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           setOpen(false);

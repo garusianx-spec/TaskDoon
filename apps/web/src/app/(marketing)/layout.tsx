@@ -8,6 +8,7 @@ import { MarketingFooter } from '@/features/marketing/components/MarketingFooter
 import '@/features/marketing/components/marketing.css';
 import '@/features/marketing/components/homepage.css';
 import '@/features/marketing/components/blog.css';
+import '@/features/marketing/components/pricing.css';
 
 export const dynamic = 'force-dynamic';
 
