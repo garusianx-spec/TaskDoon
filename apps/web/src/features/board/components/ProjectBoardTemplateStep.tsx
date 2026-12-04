@@ -102,7 +102,7 @@ export function ProjectBoardTemplateStep({
         <div
           role="radiogroup"
           aria-label="الگوی ستون‌های بورد"
-          className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-5"
         >
           {BOARD_TEMPLATE_OPTIONS.map((option, index) => {
             const selected = option.id === template;
@@ -116,7 +116,7 @@ export function ProjectBoardTemplateStep({
                 disabled={saving}
                 onClick={() => onTemplateChange(option.id)}
                 onKeyDown={(event) => handleRadioKeyDown(event, index)}
-                className={`flex min-h-[44px] items-center justify-center rounded-xl border px-3 py-2 text-center text-body-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                className={`flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl border px-2 py-2 text-center text-caption font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   selected
                     ? 'border-brand bg-brand-subtle text-fg-brand'
                     : 'border-secondary bg-surface text-fg-secondary hover:bg-hover'
