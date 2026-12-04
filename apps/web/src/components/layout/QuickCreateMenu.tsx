@@ -14,6 +14,7 @@ export function QuickCreateMenu({ close }: { readonly close: () => void }) {
   const { open, openTaskComposer } = useOverlays();
   const { state, currentUser, isWorkspaceOwner } = useWorkspace();
   const canInvite = isWorkspaceOwner || state.permissions[currentUser.role].members.create;
+  const canCreateProject = isWorkspaceOwner || state.permissions[currentUser.role].boards.create;
   const run = (action: () => void) => () => {
     close();
     action();
@@ -42,9 +43,11 @@ export function QuickCreateMenu({ close }: { readonly close: () => void }) {
           دعوت همکار
         </MenuItem>
       )}
-      <MenuItem onSelect={run(() => open({ kind: 'project-composer' }))} icon={<FolderAddIcon size={18} />}>
-        پروژه جدید
-      </MenuItem>
+      {canCreateProject && (
+        <MenuItem onSelect={run(() => open({ kind: 'project-composer' }))} icon={<FolderAddIcon size={18} />}>
+          پروژه جدید
+        </MenuItem>
+      )}
     </MenuList>
   );
 }

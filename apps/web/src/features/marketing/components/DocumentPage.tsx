@@ -1,4 +1,4 @@
-import type { PublishedSiteDocument, SiteSection } from '@taskin/contracts';
+import { TASKDOON_HOME_SECTIONS, type PublishedSiteDocument, type SiteSection } from '@taskin/contracts';
 import { asText, siteDate, siteHref, sitePath } from '@/lib/site-utils';
 import { getSiteSettings, safeCanonical, siteOrigin } from '@/lib/site-public';
 import { SectionRenderer, DocumentCards, RichText } from '@/features/marketing/components/Sections';
@@ -20,10 +20,12 @@ export async function DocumentPage({
   const canonical = safeCanonical(document.seo.canonical, origin, path);
   const name = asText(settings.siteName, 'تسک‌دون');
   const pricingPage = document.kind === 'page' && document.slug === 'pricing';
-  const sections = document.sections
+  const isHomePage = document.kind === 'page' && document.slug === 'home';
+  const baseSections = document.sections
     .filter((section) => section.visible)
     .map((section) => (pricingPage ? updateLegacyPricingCopy(section) : section))
     .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const sections = isHomePage ? withHomeSocialProof(baseSections) : baseSections;
   const firstHero = sections.findIndex((section) => section.type === 'hero' && Boolean(section.title));
   const demoForm =
     document.kind === 'page' && document.slug === 'demo-request'
@@ -300,4 +302,27 @@ function updateLegacyPricingCopy(section: SiteSection): SiteSection {
     };
   }
   return section;
+}
+
+/** Inserts default homepage logos and testimonials when an older published CMS document omits them. */
+function withHomeSocialProof(sections: SiteSection[]): SiteSection[] {
+  const next = [...sections];
+  const logosFallback = TASKDOON_HOME_SECTIONS.find((item) => item.id === 'home-logos');
+  const testimonialsFallback = TASKDOON_HOME_SECTIONS.find((item) => item.id === 'home-testimonials');
+
+  if (logosFallback && !next.some((item) => item.type === 'logos')) {
+    const heroIndex = next.findIndex((item) => item.type === 'hero');
+    next.splice(heroIndex >= 0 ? heroIndex + 1 : 0, 0, logosFallback);
+  }
+
+  if (
+    testimonialsFallback &&
+    !next.some((item) => item.type === 'testimonials' && item.data?.sampleContent !== true)
+  ) {
+    const ctaIndex = next.findIndex((item) => item.type === 'cta');
+    if (ctaIndex >= 0) next.splice(ctaIndex, 0, testimonialsFallback);
+    else next.push(testimonialsFallback);
+  }
+
+  return next;
 }

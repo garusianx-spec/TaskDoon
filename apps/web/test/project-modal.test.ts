@@ -33,7 +33,7 @@ describe('project creation component output', () => {
     expect(html).toContain('aria-label="اعضای انتخاب‌شده"');
     expect(html).not.toContain('<textarea');
     expect(html).not.toContain('توضیحات (اختیاری)');
-    expect(html).toContain('ایجاد پروژه');
+    expect(html).toContain('مرحله بعد: انتخاب الگوی بورد');
   });
 
   it('renders the selected color swatch with a solid fill and explicit display dimensions', () => {

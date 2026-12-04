@@ -59,10 +59,12 @@ import {
   workspaceFromView,
 } from '@/api/mappers';
 import { RealtimeClient, type ConnectionStatus } from '@/api/realtime';
-import { blobFromDataUrl, uploadFile } from '@/api/uploads';
+import { blobFromDataUrl, contentTypeOf, postForm, uploadFile } from '@/api/uploads';
 import { uploadWorkspaceIcon } from '@/features/workspace/api/workspace-icon';
+import { fileEndpoints } from '@/api/file-endpoints';
 import { setFileResolver, type FileDisposition } from '@/store/files';
 import { session } from '@/features/auth/api/session';
+import { syncThemeFromUser } from '@/lib/theme';
 import { DEFAULT_PERMISSION_MATRIX, DEPARTMENTS } from '@/data/reference';
 import { LIVE_EMPTY_STATE } from '@/store/initial-state';
 import type { ConfirmedOperation } from '@/store/confirmed-operation';
@@ -481,6 +483,7 @@ export class LiveStore {
       const me = await api.me.get();
       if (token !== this.loadToken) return;
       session.updateUser(me.user);
+      syncThemeFromUser(me.user);
       this.patch({ user: me.user });
       // Workspaces the platform's administrators suspended are listed (and marked) but never opened.
       const usable = me.workspaces.filter((entry) => !entry.suspended);
@@ -1423,6 +1426,7 @@ export class LiveStore {
         ...(draft.description.trim() ? { description: draft.description.trim() } : {}),
         departmentIds,
         memberIds: [...new Set(draft.memberIds ?? [])],
+        ...(draft.columns?.length ? { columns: draft.columns } : {}),
       };
       const created = await api.projects.create(workspaceId, body, commandId);
       if (workspaceId !== this.workspaceId) throw new Error('The active workspace changed.');
@@ -2206,6 +2210,29 @@ export class LiveStore {
   }
 
   /* ---------------------------------------------------------------- notes, roles, sessions */
+
+  async uploadProfilePhoto(file: File): Promise<void> {
+    const userId = this.getState().meId;
+    const type = contentTypeOf(file, file.name);
+    const ticket = await fileEndpoints.files.avatarTicket();
+    if (!ticket.contentTypes.includes(type) || file.size === 0 || file.size > ticket.maxBytes)
+      throw new ApiProblem(400, 'UPLOAD_INVALID', 'The image does not meet the upload requirements.', null);
+    await postForm(ticket.url, ticket.fields, file, type);
+    if (this.getState().meId !== userId) throw new Error('The signed-in account changed.');
+    const saved = await api.me.update({ avatarUploadKey: ticket.key });
+    const state = this.getState();
+    if (state.meId !== userId || saved.id !== userId) throw new Error('The signed-in account changed.');
+    this.apply({
+      type: 'sync/merge',
+      patch: {
+        users: state.users.map((user) =>
+          user.id === userId ? { ...user, avatarUrl: saved.avatarUrl ?? null } : user,
+        ),
+      },
+    });
+    this.patch({ user: saved });
+    session.updateUser(saved);
+  }
 
   /** Account identity is global; presence belongs to the workspace captured at save time. */
   async saveProfile(fullName: string, profile: ProfileSettings): Promise<void> {

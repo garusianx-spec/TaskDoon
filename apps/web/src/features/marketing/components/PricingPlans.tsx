@@ -5,6 +5,7 @@ import { TEAM_PACKAGE_CATALOG, TEAM_PACKAGE_SEATS, type PublishedSiteDocument } 
 import { workspaceRoutes } from '@/lib/workspace-navigation';
 import { asText, siteLinks } from '@/lib/site-utils';
 import { Arrow, SiteLink } from '@/features/marketing/components/SiteLink';
+import motionStyles from './HomeMotion.module.css';
 import {
   trackBillingToggle,
   trackInitiateCheckout,
@@ -40,12 +41,15 @@ export const TEAM_TIERS = TEAM_PACKAGE_SEATS.map((users) => {
 export function PricingPlans({
   documents,
   comparison = false,
+  animatePreview = false,
 }: {
   documents: PublishedSiteDocument[];
   comparison?: boolean;
+  animatePreview?: boolean;
 }) {
   const [yearly, setYearly] = useState(false);
   const [selectedTierIndex, setSelectedTierIndex] = useState(0);
+  const [previewChanged, setPreviewChanged] = useState(false);
   const currentTier = TEAM_TIERS[selectedTierIndex] ?? TEAM_TIERS[0]!;
 
   useEffect(() => {
@@ -150,19 +154,22 @@ export function PricingPlans({
   }
 
   const proAmount = yearly ? currentTier.yearlyPrice : currentTier.monthlyPrice;
+  const fade = animatePreview && previewChanged ? motionStyles.priceFade : '';
+  function selectCycle(next: boolean) {
+    if (animatePreview && yearly !== next) setPreviewChanged(true);
+    setYearly(next);
+    trackBillingToggle(next ? 'yearly' : 'monthly');
+  }
 
   return (
-    <div className="w-full py-4 text-white" dir="rtl">
+    <div className={`w-full py-4 text-white ${animatePreview ? motionStyles.pricing : ''}`} dir="rtl">
       {/* Billing toggle */}
       <div className="mb-10 flex justify-center sm:mb-12" role="group" aria-label="دوره قیمت‌گذاری">
         <div className="marketing-billing inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#0d121f] p-1.5 shadow-xl">
           <button
             type="button"
             aria-pressed={!yearly}
-            onClick={() => {
-              setYearly(false);
-              trackBillingToggle('monthly');
-            }}
+            onClick={() => selectCycle(false)}
             className={`min-h-[44px] rounded-lg px-5 py-2 text-sm font-bold transition-all duration-200 ${
               !yearly ? 'bg-brand-solid text-white shadow-md' : 'text-zinc-400 hover:text-white'
             }`}
@@ -172,10 +179,7 @@ export function PricingPlans({
           <button
             type="button"
             aria-pressed={yearly}
-            onClick={() => {
-              setYearly(true);
-              trackBillingToggle('yearly');
-            }}
+            onClick={() => selectCycle(true)}
             className={`flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2 text-sm font-bold transition-all duration-200 ${
               yearly ? 'bg-brand-solid text-white shadow-md' : 'text-zinc-400 hover:text-white'
             }`}
@@ -287,7 +291,10 @@ export function PricingPlans({
           <div className="mb-6 rounded-xl border border-white/10 bg-[#090d16] p-3">
             <div className="mb-2 flex items-center justify-between">
               <label className="text-xs font-bold text-zinc-300">انتخاب سایز تیم:</label>
-              <span className="text-xs font-semibold text-emerald-400">
+              <span
+                key={animatePreview ? currentTier.storage : undefined}
+                className={`text-xs font-semibold text-emerald-400 ${fade}`}
+              >
                 سهمیه ابری: {currentTier.storage}
               </span>
             </div>
@@ -303,6 +310,7 @@ export function PricingPlans({
                     key={tier.users}
                     type="button"
                     onClick={() => {
+                      if (animatePreview && !selected) setPreviewChanged(true);
                       setSelectedTierIndex(idx);
                       const calculatedPrice = yearly ? tier.yearlyPrice : tier.monthlyPrice;
                       trackTeamSizeSelect(tier.users, calculatedPrice, yearly ? 'yearly' : 'monthly');
@@ -322,11 +330,23 @@ export function PricingPlans({
           </div>
 
           {/* Price display */}
-          <div className="marketing-plan-price mb-6 flex flex-wrap items-baseline gap-2 border-b border-white/10 pb-6">
-            <strong className="text-3xl font-extrabold text-white sm:text-4xl">
-              {new Intl.NumberFormat('fa-IR').format(proAmount)}
+          <div
+            className={`marketing-plan-price mb-6 flex flex-wrap items-baseline gap-2 border-b border-white/10 pb-6 ${animatePreview ? motionStyles.priceRow : ''}`}
+            aria-live={animatePreview ? 'polite' : undefined}
+            aria-atomic={animatePreview || undefined}
+          >
+            <strong
+              key={animatePreview ? proAmount : undefined}
+              className={`text-3xl font-extrabold text-white sm:text-4xl ${fade}`}
+            >
+              {faNumber(proAmount)}
             </strong>
-            <span className="text-sm font-medium text-zinc-400">تومان / {yearly ? 'سال' : 'ماه'}</span>
+            <span
+              key={animatePreview ? yearly.toString() : undefined}
+              className={`text-sm font-medium text-zinc-400 ${fade}`}
+            >
+              تومان / {yearly ? 'سال' : 'ماه'}
+            </span>
           </div>
 
           <SiteLink
@@ -354,13 +374,23 @@ export function PricingPlans({
               <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-400">
                 ✓
               </span>
-              <span className="font-bold text-white">تا {faNumber(currentTier.users)} کاربر فعال</span>
+              <span
+                key={animatePreview ? currentTier.users : undefined}
+                className={`font-bold text-white ${fade}`}
+              >
+                تا {faNumber(currentTier.users)} کاربر فعال
+              </span>
             </li>
             <li className="flex items-center gap-2.5">
               <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-400">
                 ✓
               </span>
-              <span className="font-bold text-white">{currentTier.storage} فضای ذخیره‌سازی ابری</span>
+              <span
+                key={animatePreview ? currentTier.storage : undefined}
+                className={`font-bold text-white ${fade}`}
+              >
+                {currentTier.storage} فضای ذخیره‌سازی ابری
+              </span>
             </li>
             <li className="flex items-center gap-2.5">
               <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-400">

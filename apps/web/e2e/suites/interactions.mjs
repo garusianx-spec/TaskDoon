@@ -652,50 +652,49 @@ await page.getByRole('button', { name: 'دعوت همکار' }).first().click();
 const invite = page.getByRole('dialog', { name: 'دعوت همکار' });
 const field = invite.getByLabel('ایمیل یا شماره موبایل');
 const inviteName = invite.getByLabel('نام و نام خانوادگی');
+const sendInvite = invite.getByRole('button', { name: 'ارسال دعوت‌نامه' });
 const addColleague = invite.getByRole('button', { name: 'افزودن همکار دیگر' });
-async function addInvitee(name, address) {
+async function inviteOne(name, address) {
   await inviteName.fill(name);
   await field.fill(address);
-  await addColleague.click();
+  await sendInvite.click();
 }
 await page.waitForFunction(() => document.activeElement?.matches('[role="dialog"] input[data-autofocus]'));
+check((await addColleague.count()) === 0, 'the add-another action is absent before confirmation');
 await field.fill('0912 111 2233');
 check((await field.inputValue()) === '0912 111 2233', 'spaces inside a phone number do not split it');
-await addInvitee('همکار پیامکی', '0912 111 2233');
-await addInvitee('همکار ایمیلی', 'new.person@rahnama.ir');
-await addInvitee('عضو فعلی', '+98 912 344 5566');
+await inviteOne('عضو فعلی', '+98 912 344 5566');
 check(
   await visible(invite.getByText('از قبل عضو سازمان است.')),
   'existing member detected by normalised phone',
 );
-await addInvitee('دعوت قبلی', '۰۹۳۵۱۲۳۴۵۶۷');
+await inviteOne('دعوت قبلی', '۰۹۳۵۱۲۳۴۵۶۷');
 check(
   await visible(invite.getByText('دعوت‌نامه در انتظار دارد.')),
   'pending invite detected across digit scripts',
 );
-await addInvitee('شماره نامعتبر', '12345');
+await inviteOne('شماره نامعتبر', '12345');
 check(
   await visible(invite.getByText(/شماره موبایل معتبری نیست/)),
   'invalid number rejected with a phone-specific message',
 );
-check(
-  await visible(invite.locator('[data-recipient-channel=sms]').getByText('۰۹۱۲ ۱۱۱ ۲۲۳۳')),
-  'mobile normalised into an SMS entry',
-);
-check(
-  await visible(invite.locator('[data-recipient-channel=email]').getByText('new.person@rahnama.ir')),
-  'email entry on the email channel',
-);
-check(
-  (await invite.locator('li[data-channel=sms]').count()) >= 1 &&
-    (await invite.locator('li[data-channel=email]').count()) >= 1,
-  'pending queue shows both channels',
-);
-await inviteName.fill('');
-await field.fill('');
+await inviteName.fill('همکار پیامکی');
+await field.fill('0912 111 2233');
 await page.screenshot({ path: `${out}/r2_invite.png` });
-await invite.getByRole('button', { name: /ارسال/ }).click();
-await pause(300);
+await sendInvite.click();
+check(
+  await visible(invite.getByRole('status').filter({ hasText: '۰۹۱۲ ۱۱۱ ۲۲۳۳' })),
+  'mobile is normalised and confirmed as SMS',
+);
+await invite.getByRole('button', { name: 'بستن پنجره', exact: true }).click();
+await invite.waitFor({ state: 'hidden' });
+await page.getByRole('button', { name: 'دعوت همکار' }).first().click();
+await inviteOne('همکار ایمیلی', 'new.person@rahnama.ir');
+check(
+  await visible(invite.getByRole('status').filter({ hasText: 'new.person@rahnama.ir' })),
+  'email invitation is confirmed on the email channel',
+);
+await invite.getByRole('button', { name: 'بستن پنجره' }).click();
 check(
   await eventually(
     async () =>

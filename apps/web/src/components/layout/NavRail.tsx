@@ -134,6 +134,7 @@ export function NavRail() {
 
         <NotificationsBell />
         <ProfileMenu
+          avatarUrl={currentUser.avatarUrl ?? null}
           fullName={currentUser.fullName}
           initials={currentUser.initials}
           jobTitle={currentUser.jobTitle}

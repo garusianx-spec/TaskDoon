@@ -46,8 +46,8 @@ export class IconsService {
     private readonly audit: AuditWriter,
   ) {}
 
-  async ticket(userId: string): Promise<UploadTicket> {
-    const key = `tmp/icons/${userId}/${randomUUID()}`;
+  async ticket(userId: string, purpose: 'icons' | 'avatars' = 'icons'): Promise<UploadTicket> {
+    const key = `tmp/${purpose}/${userId}/${randomUUID()}`;
     const post = await this.storage.presignPost(key, {
       maxBytes: ICON_MAX_BYTES,
       contentTypePrefix: 'image/',
@@ -68,7 +68,17 @@ export class IconsService {
 
   /** Validates an uploaded icon and moves it under the workspace. Returns its permanent key. */
   async claim(userId: string, uploadKey: string, workspaceId: string): Promise<string> {
-    if (!uploadKey.startsWith(`tmp/icons/${userId}/`) || uploadKey.includes('..')) {
+    const key = await this.copyImage(uploadKey, `tmp/icons/${userId}/`, `ws/${workspaceId}/icon`);
+    await this.storage.delete(uploadKey).catch(() => undefined);
+    return key;
+  }
+
+  copyAvatar(userId: string, uploadKey: string): Promise<string> {
+    return this.copyImage(uploadKey, `tmp/avatars/${userId}/`, `users/${userId}/avatar`);
+  }
+
+  private async copyImage(uploadKey: string, tempPrefix: string, destination: string): Promise<string> {
+    if (!uploadKey.startsWith(tempPrefix) || uploadKey.includes('..')) {
       throw new ApiError('UPLOAD_INVALID', 'That upload does not belong to you.');
     }
     const object = await this.storage.head(uploadKey);
@@ -76,9 +86,8 @@ export class IconsService {
     if (object.size > ICON_MAX_BYTES) throw new ApiError('UPLOAD_INVALID', 'The icon must be at most 1 MB.');
     const kind = sniffImage(await this.storage.readPrefix(uploadKey, 16));
     if (!kind) throw new ApiError('UPLOAD_INVALID', 'Only PNG, JPEG or WebP images can be icons.');
-    const key = `ws/${workspaceId}/icon/${randomUUID()}.${kind.ext}`;
+    const key = `${destination}/${randomUUID()}.${kind.ext}`;
     await this.storage.copy(uploadKey, key, kind.type);
-    await this.storage.delete(uploadKey).catch(() => undefined);
     return key;
   }
 }

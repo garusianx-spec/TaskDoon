@@ -31,6 +31,7 @@ export interface User {
   readonly presence: PresenceState;
   /** Deterministic avatar tint index (0–5) — avoids shipping binary avatars in the repo. */
   readonly avatarTone: AvatarTone;
+  readonly avatarUrl?: string | null;
   readonly email: string;
   readonly phone: string;
   /** Removed from the workspace: still named on what they wrote, shown as a former member. */

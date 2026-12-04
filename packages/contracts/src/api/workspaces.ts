@@ -1,10 +1,12 @@
 import type {
+  AccentId,
   AvatarTone,
   InvitationChannel,
   InvitationSmsDelivery,
   PresenceState,
   RoleId,
   RolePermissions,
+  ThemeMode,
 } from '../domain.js';
 import type { MeUser } from './auth.js';
 
@@ -33,6 +35,9 @@ export interface UpdateMeBody {
   readonly fullName?: string;
   readonly email?: string | null;
   readonly avatarTone?: AvatarTone;
+  readonly themeMode?: ThemeMode | null;
+  readonly themeAccent?: AccentId | null;
+  readonly avatarUploadKey?: string;
 }
 
 /* ============================== Workspaces ============================== */
@@ -128,6 +133,7 @@ export interface MemberView {
   readonly phone: string;
   readonly email: string | null;
   readonly avatarTone: AvatarTone;
+  readonly avatarUrl?: string | null;
   readonly role: RoleId;
   readonly isOwner: boolean;
   readonly departmentId: string | null;

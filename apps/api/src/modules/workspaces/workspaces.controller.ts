@@ -104,6 +104,15 @@ export class WorkspaceEntryController {
     return this.icons.ticket(principal.userId);
   }
 
+  @Post('uploads/profile-avatar')
+  @ApiOperation({
+    summary: 'A presigned upload for the signed-in user’s profile photo (PNG, JPEG or WebP, at most 1 MB)',
+  })
+  @ApiCreatedResponse({ type: UploadTicketDto })
+  avatarTicket(@CurrentAuth() principal: AuthPrincipal): Promise<UploadTicket> {
+    return this.icons.ticket(principal.userId, 'avatars');
+  }
+
   @Post('invitations/accept')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Join a workspace with an invitation link' })

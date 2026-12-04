@@ -3,6 +3,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -36,6 +37,7 @@ import {
   type CreateWorklogBody,
   type CreateLabelBody,
   type CreateProjectBody,
+  type ProjectColumnInput,
   type CreateSubtaskBody,
   type CreateTaskBody,
   type DeleteColumnBody,
@@ -132,6 +134,32 @@ export class CreateProjectDto implements CreateProjectBody {
   @ArrayMaxSize(100)
   @IsUUID('all', { each: true })
   readonly memberIds?: string[];
+  @ApiPropertyOptional({ type: () => [CreateProjectColumnDto], maxItems: 20 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => CreateProjectColumnDto)
+  readonly columns?: CreateProjectColumnDto[];
+}
+
+export class CreateProjectColumnDto implements ProjectColumnInput {
+  @ApiProperty({ minLength: 1, maxLength: 40 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value,
+  )
+  @IsString()
+  @Length(1, 40)
+  readonly title!: string;
+  @ApiPropertyOptional({ enum: ['gray', 'blue', 'teal', 'green', 'amber', 'red', 'pink', 'violet'] })
+  @IsOptional()
+  @IsIn(['gray', 'blue', 'teal', 'green', 'amber', 'red', 'pink', 'violet'])
+  readonly tone?: TagTone;
+  @ApiPropertyOptional({ enum: ['todo', 'in-progress', 'review', 'done'] })
+  @IsOptional()
+  @IsIn(['todo', 'in-progress', 'review', 'done'])
+  readonly status?: TaskStatus;
 }
 
 export class UpdateProjectDto implements UpdateProjectBody {

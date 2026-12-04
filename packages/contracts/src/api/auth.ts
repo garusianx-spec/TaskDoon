@@ -1,4 +1,4 @@
-import type { AvatarTone } from '../domain.js';
+import type { AccentId, AvatarTone, ThemeMode } from '../domain.js';
 
 /**
  * Authentication contracts. The phone number is the account: sign-in is phone → SMS code, or, for
@@ -91,10 +91,13 @@ export interface MeUser {
   readonly email: string | null;
   readonly fullName: string;
   readonly avatarTone: AvatarTone;
+  readonly avatarUrl?: string | null;
   readonly locale: string;
   readonly timeZone: string;
   /** Owners and admins must have one; the UI prompts before any elevation. */
   readonly hasPassword: boolean;
+  readonly themeMode?: ThemeMode | null;
+  readonly themeAccent?: AccentId | null;
 }
 
 /** Returned by sign-in, sign-up, refresh and step-up. The refresh token is set as a cookie. */
