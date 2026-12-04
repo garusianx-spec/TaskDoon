@@ -53,7 +53,7 @@ export function WorkspaceSettingsScreen() {
             />
           </NavigationList>
           <section aria-label="رنگ و پیش‌نمایش" className="rounded-xl border border-secondary bg-surface p-4">
-            <ThemePicker className="w-full p-0" modeClassName="lg:hidden" />
+            <ThemePicker className="w-full p-0" />
           </section>
         </div>
       </div>
