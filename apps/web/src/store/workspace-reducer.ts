@@ -297,12 +297,11 @@ export type WorkspaceAction =
       /** Live only: an owner's admin password, set before the workspace is created when there is none yet. */
       readonly adminPassword?: string;
     }
+  | { readonly type: 'rename-workspace'; readonly workspaceId: string; readonly name: string }
   | {
       readonly type: 'delete-workspace';
       readonly workspaceId: string;
       readonly actorId: string;
-      /** Live only: the admin password that re-verifies the owner (step-up) before deleting. */
-      readonly password?: string;
     }
   | { readonly type: 'sign-out' }
   | { readonly type: 'sign-in' }
@@ -1629,10 +1628,19 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       };
     }
 
+    case 'rename-workspace':
+      return {
+        ...state,
+        workspaces: state.workspaces.map((workspace) =>
+          workspace.id === action.workspaceId
+            ? { ...workspace, name: action.name, initials: monogram(action.name) }
+            : workspace,
+        ),
+      };
+
     case 'delete-workspace': {
       const workspace = state.workspaces.find((entry) => entry.id === action.workspaceId);
-      // Owner only, and never the last workspace — the app always has somewhere to stand.
-      if (!workspace || workspace.ownerId !== action.actorId || state.workspaces.length <= 1) return state;
+      if (!workspace || workspace.ownerId !== action.actorId) return state;
       const workspaces = state.workspaces.filter((entry) => entry.id !== workspace.id);
       const announcement = `فضای کاری «${workspace.name}» برای همیشه حذف شد.`;
       if (workspace.id !== state.activeWorkspaceId) {
@@ -1642,7 +1650,7 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         return { ...state, workspaces, parkedWorkspaces: parked, announcement };
       }
       const fallback = workspaces[0];
-      if (!fallback) return state;
+      if (!fallback) return { ...INITIAL_WORKSPACE_STATE, session: 'signed-out' };
       return { ...activateWorkspace({ ...state, workspaces }, fallback.id, false), announcement };
     }
 

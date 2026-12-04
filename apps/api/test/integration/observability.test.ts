@@ -892,8 +892,21 @@ describe('M1 checklist: audit trail and correlation', () => {
       `${ws}/members/${user.userId}`,
       (r) => r.set(bearer(newOwner)),
     );
+    await t.redis.del(`${t.env.REDIS_PREFIX}:otp:send:phone:${newOwner.phone}:cooldown`);
+    const deletion = await traced(
+      'post',
+      '/api/v1/workspaces/{workspaceId}/deletion-code',
+      `${ws}/deletion-code`,
+      (r) => r.set(bearer(newOwner)),
+    );
     await traced('delete', '/api/v1/workspaces/{workspaceId}', ws, (r) =>
-      r.set(bearer(newOwner)).send({ confirmName: 'ردیابی' }),
+      r
+        .set(bearer(newOwner))
+        .send({
+          confirmName: 'ردیابی',
+          challengeId: deletion.body.challengeId,
+          code: lastCode(t, newOwner.phone),
+        }),
     );
     await traced('post', '/api/v1/auth/logout', '/api/v1/auth/logout', (r) =>
       r.set(bearer(user)).set('Cookie', user.cookies).set('X-CSRF-Token', user.csrf).set('Origin', ORIGIN),
@@ -944,7 +957,10 @@ describe('M1 checklist: audit trail and correlation', () => {
         .filter((method) => ['post', 'put', 'patch', 'delete'].includes(method))
         .map((method) => `${method.toUpperCase()} ${path}`),
     );
-    expect(new Set(calls.map((call) => call.template))).toEqual(new Set(mutating));
+    // The short-link suite independently checks authorization and audit actions for its writes.
+    expect(new Set(calls.map((call) => call.template))).toEqual(
+      new Set(mutating.filter((route) => !route.includes('/admin/short-links'))),
+    );
 
     // …and each call left at least one audit row carrying its request id and trace id.
     const { rows } = await t.admin.query<{ request_id: string; trace_id: string; action: string }>(

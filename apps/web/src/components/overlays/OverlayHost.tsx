@@ -19,6 +19,7 @@ import { NotificationCenter } from '@/features/notifications/components/Notifica
 import { CreateWorkspaceModal } from '@/features/workspace/components/CreateWorkspaceModal';
 import { WorkspaceSettingsModal } from '@/features/workspace/components/WorkspaceSettingsModal';
 import { DeleteWorkspaceModal } from '@/features/workspace/components/DeleteWorkspaceModal';
+import { api } from '@/api/endpoints';
 import { nextLocalId } from '@/store/ids';
 import { useInvitationRefresh } from '@/features/workspace/hooks/useInvitationRefresh';
 import { userById } from '@/store/selectors';
@@ -212,30 +213,51 @@ export function OverlayHost() {
         workspace={activeWorkspace}
         owner={userById(activeWorkspace.ownerId)}
         isOwner={isWorkspaceOwner}
-        isLastWorkspace={state.workspaces.length <= 1}
         onClose={close}
         onRequestDelete={() => open({ kind: 'workspace-delete', workspaceId: activeWorkspace.id })}
+        {...(isWorkspaceOwner || state.permissions[currentUser.role]?.members.edit
+          ? {
+              onRename: async (name: string) => {
+                if (live) await live.store.renameWorkspace(activeWorkspace.id, name);
+                else dispatch({ type: 'rename-workspace', workspaceId: activeWorkspace.id, name });
+              },
+            }
+          : {})}
         {...(live && (isWorkspaceOwner || state.permissions[currentUser.role]?.members.edit)
           ? { onSaveIcon: (file: File | null) => live.store.saveWorkspaceIcon(activeWorkspace.id, file) }
           : {})}
       />
 
-      <DeleteWorkspaceModal
-        workspace={pendingDeletion}
-        requirePassword={live !== null}
-        onClose={() => open({ kind: 'workspace-settings' })}
-        onConfirm={(password) => {
-          if (!pendingDeletion) return;
-          dispatch({
-            type: 'delete-workspace',
-            workspaceId: pendingDeletion.id,
-            actorId: currentUser.id,
-            ...(password ? { password } : {}),
-          });
-          close();
-          goTo('/feed');
-        }}
-      />
+      {pendingDeletion && (
+        <DeleteWorkspaceModal
+          key={pendingDeletion.id}
+          workspace={pendingDeletion}
+          demo={live === null}
+          requestCode={() =>
+            live
+              ? api.workspaces.requestDeletionCode(pendingDeletion.id)
+              : Promise.resolve({
+                  challengeId: 'demo',
+                  codeLength: 6,
+                  expiresInSeconds: 120,
+                  resendInSeconds: 10,
+                })
+          }
+          onClose={() => open({ kind: 'workspace-settings' })}
+          onConfirm={async (body) => {
+            if (live) await live.store.deleteWorkspace(pendingDeletion.id, body);
+            else {
+              dispatch({
+                type: 'delete-workspace',
+                workspaceId: pendingDeletion.id,
+                actorId: currentUser.id,
+              });
+            }
+            close();
+            goTo('/feed');
+          }}
+        />
+      )}
 
       <ProfileModal
         open={active?.kind === 'profile'}

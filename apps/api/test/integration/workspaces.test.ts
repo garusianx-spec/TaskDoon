@@ -6,6 +6,9 @@ import {
   bearer,
   createTestApp,
   idempotencyKey,
+  lastCode,
+  randomIp,
+  requestOtp,
   ownerWithWorkspace,
   randomPhone,
   type Session,
@@ -139,35 +142,52 @@ describe('workspaces', () => {
     expect(bad.status).toBe(400);
   });
 
-  it('lets only the owner delete, with a step-up and the exact name; members then get 404', async () => {
+  async function deletionCode(owner: Session, workspaceId: string) {
+    await t.redis.del(`${t.env.REDIS_PREFIX}:otp:send:phone:${owner.phone}:cooldown`);
+    const response = await t
+      .http()
+      .post(`/api/v1/workspaces/${workspaceId}/deletion-code`)
+      .set(bearer(owner))
+      .set('X-Forwarded-For', randomIp());
+    expect(response.status).toBe(200);
+    return { challengeId: response.body.challengeId as string, code: lastCode(t, owner.phone) };
+  }
+
+  it('rejects a blank name and returns the saved trimmed name', async () => {
+    const { owner, workspace } = await ownerWithWorkspace(t);
+    const url = `/api/v1/workspaces/${workspace.id}`;
+    const rename = (name: string) => t.http().patch(url).set(bearer(owner)).send({ name });
+    expect((await rename('  ')).status).toBe(400);
+    expect((await rename('  نام جدید  ')).body.name).toBe('نام جدید');
+    expect((await t.http().get(url).set(bearer(owner))).body.name).toBe('نام جدید');
+  });
+
+  it('lets only the owner delete their last workspace with a bound OTP and the exact name', async () => {
     const { owner, workspace } = await ownerWithWorkspace(t, 'فضای موقت');
     const admin = await addMember(t, owner, workspace.id, 'admin');
-    const byAdmin = await t
-      .http()
-      .delete(`/api/v1/workspaces/${workspace.id}`)
-      .set(bearer(admin))
-      .send({ confirmName: 'فضای موقت' });
-    expect(byAdmin.status).toBe(403);
-    const stepped = await stepUp(t, owner);
-    const wrongName = await t
-      .http()
-      .delete(`/api/v1/workspaces/${workspace.id}`)
-      .set(bearer(stepped))
-      .send({ confirmName: 'فضای موقتی' });
-    expect(wrongName.body.code).toBe('WORKSPACE_NAME_MISMATCH');
+    const url = `/api/v1/workspaces/${workspace.id}`;
+    const otherSession = await signIn(t, owner.phone);
+    const otherAction = await requestOtp(t, owner.phone);
+    const loginCode = lastCode(t, owner.phone);
+    expect((await t.http().post(`${url}/deletion-code`).set(bearer(admin))).status).toBe(403);
+    const proof = await deletionCode(owner, workspace.id);
+    const remove = (actor: Session, body: object) => t.http().delete(url).set(bearer(actor)).send(body);
+    const body = { confirmName: workspace.name, ...proof };
+    expect((await remove(admin, body)).status).toBe(403);
+    expect((await remove(owner, { ...body, confirmName: 'فضای موقتی' })).body.code).toBe(
+      'WORKSPACE_NAME_MISMATCH',
+    );
     expect(
-      (
-        await t
-          .http()
-          .delete(`/api/v1/workspaces/${workspace.id}`)
-          .set(bearer(stepped))
-          .send({ confirmName: 'فضای موقت' })
-      ).status,
-    ).toBe(204);
-    expect((await t.http().get(`/api/v1/workspaces/${workspace.id}`).set(bearer(owner))).status).toBe(404);
-    expect((await t.http().get(`/api/v1/workspaces/${workspace.id}`).set(bearer(admin))).status).toBe(404);
-    const me = await t.http().get('/api/v1/me').set(bearer(owner));
-    expect(me.body.workspaces.map((w: { id: string }) => w.id)).not.toContain(workspace.id);
+      (await remove(owner, { ...body, challengeId: otherAction.challengeId, code: loginCode })).body.code,
+    ).toBe('OTP_INVALID');
+    expect((await remove(otherSession, body)).body.code).toBe('OTP_INVALID');
+    expect(
+      (await remove(owner, { ...body, code: proof.code === '000000' ? '000001' : '000000' })).body.code,
+    ).toBe('OTP_INVALID');
+    expect((await remove(owner, body)).status).toBe(204);
+    expect((await t.http().get(url).set(bearer(owner))).status).toBe(404);
+    expect((await t.http().get(url).set(bearer(admin))).status).toBe(404);
+    expect((await t.http().get('/api/v1/me').set(bearer(owner))).body.workspaces).toEqual([]);
   });
 
   it('purges a deleted workspace, files included, once its grace period ends', async () => {
@@ -217,12 +237,16 @@ describe('workspaces', () => {
         attendeeIds: [owner.userId],
       });
     await t.flushNotifications();
-    const stepped = await stepUp(t, owner);
-    await t
-      .http()
-      .delete(`/api/v1/workspaces/${workspace.id}`)
-      .set(bearer(stepped))
-      .send({ confirmName: 'پاکسازی' });
+    const proof = await deletionCode(owner, workspace.id);
+    expect(
+      (
+        await t
+          .http()
+          .delete(`/api/v1/workspaces/${workspace.id}`)
+          .set(bearer(owner))
+          .send({ confirmName: 'پاکسازی', ...proof })
+      ).status,
+    ).toBe(204);
     const service = t.app.get(WorkspacesService);
     expect(await service.purgeDue()).toBe(0);
     await t.admin.query(`update workspaces set purge_after = now() - interval '1 minute' where id = $1`, [

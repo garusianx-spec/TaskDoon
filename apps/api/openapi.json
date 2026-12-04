@@ -1381,7 +1381,43 @@
             "bearer": []
           }
         ],
-        "summary": "Delete the workspace (owner, step-up, exact name)",
+        "summary": "Delete the workspace (owner, SMS code bound to this session and workspace, exact name)",
+        "tags": [
+          "workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/deletion-code": {
+      "post": {
+        "operationId": "Workspace_requestDeletionCode",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpChallengeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a workspace deletion code to the owner’s registered mobile",
         "tags": [
           "workspaces"
         ]
@@ -16991,12 +17027,23 @@
       "DeleteWorkspaceDto": {
         "type": "object",
         "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "482913",
+            "description": "6 digits"
+          },
           "confirmName": {
             "type": "string",
             "description": "The exact workspace name"
           }
         },
         "required": [
+          "challengeId",
+          "code",
           "confirmName"
         ]
       },

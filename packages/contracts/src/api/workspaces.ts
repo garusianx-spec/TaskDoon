@@ -95,6 +95,8 @@ export interface UpdateWorkspaceBody {
 }
 
 export interface DeleteWorkspaceBody {
+  readonly challengeId: string;
+  readonly code: string;
   /** Must equal the workspace name exactly, as typed in the confirmation dialog. */
   readonly confirmName: string;
 }

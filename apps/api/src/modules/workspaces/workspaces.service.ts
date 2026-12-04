@@ -4,6 +4,8 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { v7 as uuidv7 } from 'uuid';
 import type {
   CreateWorkspaceBody,
+  DeleteWorkspaceBody,
+  OtpChallenge,
   PlanLimits,
   UpdateWorkspaceBody,
   WorkspaceSettings,
@@ -20,6 +22,7 @@ import { ApiError } from '../../platform/http/api-error.js';
 import type { AuthPrincipal, MembershipContext } from '../../platform/http/request.js';
 import { OutboxWriter } from '../../platform/outbox/outbox-writer.js';
 import { StorageService } from '../../platform/storage/storage.js';
+import { OtpService } from '../auth/otp.service.js';
 import { AbilityFactory } from '../rbac/ability.js';
 import { MembershipService } from '../rbac/membership.service.js';
 import { ICON_URL_TTL_SECONDS } from '../users/users.service.js';
@@ -43,6 +46,7 @@ export class WorkspacesService {
     private readonly icons: IconsService,
     private readonly abilities: AbilityFactory,
     private readonly memberships: MembershipService,
+    private readonly otp: OtpService,
   ) {}
 
   /**
@@ -117,6 +121,8 @@ export class WorkspacesService {
 
   async update(member: MembershipContext, body: UpdateWorkspaceBody): Promise<WorkspaceView> {
     if (!this.abilities.forMember(member).can('edit', 'WorkspaceSettings')) throw ApiError.forbidden();
+    if (body.name !== undefined && !body.name.trim())
+      throw ApiError.validation([{ field: 'name', message: 'A workspace name is required.' }]);
     if (body.settings?.timeZone && !TIME_ZONES.has(body.settings.timeZone)) {
       throw ApiError.validation([{ field: 'settings.timeZone', message: 'must be an IANA time zone' }]);
     }
@@ -182,15 +188,47 @@ export class WorkspacesService {
     return this.get(member);
   }
 
-  /**
-   * Owner only, after a password step-up and typing the exact name. The workspace disappears at
-   * once (every member gets 404) and its data is purged after the grace period.
-   */
-  async remove(member: MembershipContext, confirmName: string): Promise<void> {
-    if (!member.isOwner) throw ApiError.forbidden('Only the owner can delete the workspace.');
+  private deletionBinding(member: MembershipContext, principal: AuthPrincipal): string {
+    if (!member.isOwner || member.userId !== principal.userId)
+      throw ApiError.forbidden('Only the owner can delete the workspace.');
+    return `workspace-delete:${member.workspaceId}:${principal.userId}:${principal.sessionId}`;
+  }
+
+  async requestDeletionCode(
+    member: MembershipContext,
+    principal: AuthPrincipal,
+    client: { ip?: string; userAgent?: string },
+  ): Promise<OtpChallenge> {
+    const binding = this.deletionBinding(member, principal);
+    const [owner] = await this.uow.run({ workspaceId: null, userId: member.userId }, ({ tx }) =>
+      tx
+        .select({ phone: users.phone })
+        .from(users)
+        .where(and(eq(users.id, member.userId), isNull(users.deletedAt))),
+    );
+    if (!owner) throw new ApiError('SESSION_REVOKED');
+    return this.otp.request(owner.phone, client, 'step_up', binding);
+  }
+
+  /** The workspace disappears at once and its data is purged after the grace period. */
+  async remove(
+    member: MembershipContext,
+    principal: AuthPrincipal,
+    body: DeleteWorkspaceBody,
+    ip?: string,
+  ): Promise<void> {
+    const binding = this.deletionBinding(member, principal);
+    if ((await this.get(member)).name !== body.confirmName) throw new ApiError('WORKSPACE_NAME_MISMATCH');
+    const { phone } = await this.otp.verify(body.challengeId, body.code, ip, 'step_up', binding);
     await this.uow.run({ workspaceId: member.workspaceId, userId: member.userId }, async (unit) => {
       const workspace = await this.lock(unit.tx, member.workspaceId);
-      if (workspace.name !== confirmName) throw new ApiError('WORKSPACE_NAME_MISMATCH');
+      if (workspace.ownerUserId !== member.userId) throw ApiError.forbidden();
+      if (workspace.name !== body.confirmName) throw new ApiError('WORKSPACE_NAME_MISMATCH');
+      const [owner] = await unit.tx
+        .select({ phone: users.phone })
+        .from(users)
+        .where(and(eq(users.id, member.userId), isNull(users.deletedAt)));
+      if (owner?.phone !== phone) throw new ApiError('OTP_INVALID');
       const graceDays = this.config.env.WORKSPACE_PURGE_GRACE_DAYS;
       const [deleted] = await unit.tx
         .update(workspaces)

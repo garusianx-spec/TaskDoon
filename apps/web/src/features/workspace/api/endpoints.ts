@@ -6,6 +6,8 @@ import type {
   CreateDepartmentBody,
   DepartmentView,
   CreateWorkspaceBody,
+  DeleteWorkspaceBody,
+  OtpChallenge,
   InvitationView,
   ManualPresence,
   MemberView,
@@ -23,8 +25,10 @@ export const workspaceEndpoints = {
     get: (workspaceId: string) => http.get<WorkspaceView>(workspacePath(workspaceId)),
     update: (workspaceId: string, body: UpdateWorkspaceBody) =>
       http.patch<WorkspaceView>(workspacePath(workspaceId), body),
-    remove: (workspaceId: string, confirmName: string) =>
-      http.delete<void>(workspacePath(workspaceId), { confirmName }),
+    requestDeletionCode: (workspaceId: string) =>
+      http.post<OtpChallenge>(`${workspacePath(workspaceId)}/deletion-code`),
+    remove: (workspaceId: string, body: DeleteWorkspaceBody) =>
+      http.delete<void>(workspacePath(workspaceId), body),
     /** `includeFormer`: also people removed from the workspace (names only), for the history they left. */
     members: (workspaceId: string, includeFormer = false) =>
       http.get<MemberView[]>(
