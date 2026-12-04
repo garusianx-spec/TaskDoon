@@ -28,10 +28,9 @@ export function useInvitationForm({
   departments,
   onSubmit,
 }: Pick<InviteMemberModalProps, 'open' | 'invitations' | 'departments' | 'onSubmit'>) {
-  const [recipients, setRecipients] = useState<readonly Recipient[]>([]);
+  const [sent, setSent] = useState<Recipient | null>(null);
   const [fields, setFields] = useState(emptyFields);
   const [errors, setErrors] = useState<Partial<Fields>>({});
-  const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
   const [role, setRole] = useState<RoleId>('member');
   const [department, setDepartment] = useState<DepartmentId>('');
   const [message, setMessage] = useState('');
@@ -44,10 +43,9 @@ export function useInvitationForm({
   const id = useNamespacedId('invite-');
 
   useResetOnOpen(open, () => {
-    setRecipients([]);
+    setSent(null);
     setFields(emptyFields);
     setErrors({});
-    setProblems({});
     setRole('member');
     const defaultName = DEPARTMENTS.find((entry) => entry.id === 'engineering')?.name;
     setDepartment(departments.find((entry) => entry.name === defaultName)?.id ?? departments[0]?.id ?? '');
@@ -61,7 +59,7 @@ export function useInvitationForm({
     setErrors((current) => ({ ...current, [field]: '' }));
   }
 
-  function add(): readonly Recipient[] | null {
+  function validate(): Recipient | null {
     const name = fields.name.trim();
     const raw = fields.address.trim();
     const parsed = parseRecipient(raw);
@@ -73,9 +71,7 @@ export function useInvitationForm({
     else if (!parsed.ok) nextErrors.address = parsed.reason;
     else {
       const { address, channel } = parsed.recipient;
-      if (recipients.some((entry) => entry.address === address))
-        nextErrors.address = 'این همکار به فهرست اضافه شده است.';
-      else if (
+      if (
         directory
           .users()
           .some(
@@ -86,49 +82,33 @@ export function useInvitationForm({
         nextErrors.address = 'از قبل عضو سازمان است.';
       else if (invitations.some((entry) => entry.address === address))
         nextErrors.address = 'دعوت‌نامه در انتظار دارد.';
-      else if (recipients.length >= 50) nextErrors.address = 'در هر نوبت حداکثر ۵۰ دعوت‌نامه بفرستید.';
     }
     setErrors(nextErrors);
     if (nextErrors.name || nextErrors.address || !parsed.ok) {
       (nextErrors.name ? nameRef : addressRef).current?.focus();
       return null;
     }
-    const next = [...recipients, { ...parsed.recipient, name }];
-    setRecipients(next);
-    setFields(emptyFields);
-    return next;
-  }
-
-  function addRecipient() {
-    if (!flight.current && add()) nameRef.current?.focus();
-  }
-
-  function removeRecipient(address: string) {
-    setRecipients((current) => current.filter((entry) => entry.address !== address));
+    return { ...parsed.recipient, name };
   }
 
   const submit = async () => {
-    if (flight.current) return;
-    const hasDraft = fields.name.trim() || fields.address.trim();
-    const finalList = hasDraft || recipients.length === 0 ? add() : recipients;
-    if (!finalList) return;
-    const draft: InvitationDraft = { recipients: finalList, role, department, message: message.trim() };
+    if (flight.current || sent) return;
+    const recipient = validate();
+    if (!recipient) return;
+    const draft: InvitationDraft = { recipients: [recipient], role, department, message: message.trim() };
     const signature = JSON.stringify(draft);
     if (command.current?.signature !== signature) command.current = { signature, id: newIdempotencyKey() };
     flight.current = true;
     setSubmitting(true);
     setSubmitError(null);
-    setProblems({});
     try {
       const result = await onSubmit(draft, command.current.id);
-      if (result?.rejected.length) {
-        setProblems(
-          Object.fromEntries(result.rejected.map(({ address, reason }) => [address, reasons[reason]])),
-        );
-        setRecipients(
-          finalList.filter((entry) => result.rejected.some(({ address }) => address === entry.address)),
-        );
+      const rejection = result?.rejected[0];
+      if (rejection) {
+        setErrors({ address: reasons[rejection.reason] });
+        return;
       }
+      setSent(recipient);
     } catch (error) {
       setSubmitError(
         isProblem(error, 'VALIDATION_FAILED') &&
@@ -143,13 +123,10 @@ export function useInvitationForm({
   };
 
   return {
-    recipients,
+    sent,
     fields,
     errors,
-    problems,
     change,
-    addRecipient,
-    removeRecipient,
     role,
     setRole,
     department,

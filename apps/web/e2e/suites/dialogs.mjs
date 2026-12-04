@@ -102,6 +102,7 @@ await page.getByRole('menuitem', { name: 'دعوت همکار' }).click();
 dialog = page.getByRole('dialog', { name: 'دعوت همکار' });
 const emails = dialog.getByLabel('ایمیل یا شماره موبایل');
 const inviteName = dialog.getByLabel('نام و نام خانوادگی');
+const sendInvite = dialog.getByRole('button', { name: 'ارسال دعوت‌نامه' });
 const addColleague = dialog.getByRole('button', { name: 'افزودن همکار دیگر' });
 await page.evaluate(
   () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -111,29 +112,46 @@ check(
   'invite autofocus preserves a chosen field',
 );
 await emails.fill('mina.karimi@rahnama.ir');
-await addColleague.click();
+await sendInvite.click();
 check(await visible(dialog.getByText('نام همکار را وارد کنید.')), 'invitee name is required');
 await inviteName.fill('مینا کریمی');
 await emails.fill('mina.karimi@rahnama.ir, second@rahnama.ir');
-await addColleague.click();
+await sendInvite.click();
 check(
   await visible(dialog.getByText('هر بار فقط یک ایمیل یا شماره موبایل وارد کنید.')),
   'multiple addresses are rejected',
 );
 await emails.fill('mina.karimi@rahnama.ir');
-await addColleague.click();
-check(await visible(dialog.getByText('mina.karimi@rahnama.ir')), 'valid email is added with its name');
+await sendInvite.click();
+check(
+  await visible(dialog.getByRole('heading', { name: 'دعوت‌نامه ثبت شد' })),
+  'a valid invitation reaches confirmation',
+);
+check(
+  await visible(dialog.getByRole('status').filter({ hasText: 'mina.karimi@rahnama.ir' })),
+  'confirmation identifies the invited person',
+);
+await page.screenshot({ path: `${out}/invite-confirmation-1440.png` });
+check((await addColleague.count()) === 0, 'confirmation has no add-another action');
+await dialog.getByRole('button', { name: 'بستن پنجره', exact: true }).click();
+await dialog.waitFor({ state: 'hidden' });
+await rail.getByRole('button', { name: 'ایجاد سریع' }).click();
+await page.getByRole('menuitem', { name: 'دعوت همکار' }).click();
+check(
+  (await inviteName.inputValue()) === '' && (await emails.inputValue()) === '',
+  'another invitation opens a fresh form',
+);
 await inviteName.fill('همکار آزمایشی');
 await emails.fill('bad-address');
-await addColleague.click();
+await sendInvite.click();
 check(await visible(dialog.getByText('نه ایمیل معتبر است و نه شماره موبایل.')), 'invalid email flagged');
 await emails.fill('arash.kaviani@rahnama.ir');
-await addColleague.click();
+await sendInvite.click();
 check(await visible(dialog.getByText('از قبل عضو سازمان است.')), 'existing member flagged');
 await inviteName.fill('');
 await emails.fill('');
 await page.screenshot({ path: `${out}/o_invite.png` });
-await dialog.getByRole('button', { name: 'ارسال دعوت‌نامه' }).click();
+await dialog.getByRole('button', { name: 'انصراف', exact: true }).click();
 await page.goto(base + '/directory', { waitUntil: 'networkidle' });
 // (full reload resets state — check live instead via directory button)
 await page.getByRole('button', { name: 'دعوت همکار' }).click();

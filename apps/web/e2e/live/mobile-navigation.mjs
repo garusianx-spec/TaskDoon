@@ -1,4 +1,4 @@
-import { check, eventually, visible } from '../lib/harness.mjs';
+import { check, eventually, out, visible } from '../lib/harness.mjs';
 
 const mobile = { width: 390, height: 844 };
 const nav = (page) => page.getByRole('navigation', { name: 'ناوبری پایین' });
@@ -55,10 +55,13 @@ export async function verifyMobileNavigation(
     await invite.getByLabel('نام و نام خانوادگی').fill('همکار آزمایشی');
     await invite.getByRole('combobox', { name: 'نقش', exact: true }).click();
     await owner.getByRole('option', { name: /^مدیر سیستم/ }).click();
+    await owner.screenshot({ path: `${out}/invite-form-390.png` });
     const invitation = await readInvitation(() =>
       invite.getByRole('button', { name: 'ارسال دعوت‌نامه' }).click(),
     );
-    await invite.waitFor({ state: 'hidden' });
+    await invite.getByRole('heading', { name: 'دعوت‌نامه ثبت شد' }).waitFor();
+    await owner.screenshot({ path: `${out}/invite-confirmation-390.png` });
+    await invite.getByRole('button', { name: 'بستن پنجره' }).click();
     const link = new URL(invitation);
     await manager.goto(`${base}${link.pathname}${link.search}`);
     await signInManager(manager);
@@ -70,6 +73,21 @@ export async function verifyMobileNavigation(
     await recipient.fill(pendingPhone);
     await invite.getByLabel('نام و نام خانوادگی').fill('همکار آزمایشی');
     await readInvitation(() => invite.getByRole('button', { name: 'ارسال دعوت‌نامه' }).click());
+    await invite.getByRole('heading', { name: 'دعوت‌نامه ثبت شد' }).waitFor();
+    check(
+      (await invite.getByRole('button', { name: 'افزودن همکار دیگر' }).count()) === 0,
+      'live mobile: invitation confirmation has no add-another action',
+    );
+    await invite.getByRole('button', { name: 'بستن پنجره', exact: true }).click();
+    await invite.waitFor({ state: 'hidden' });
+    await (await inviteFromQuickCreate(owner)).click();
+    check(
+      (await recipient.inputValue()) === '' &&
+        (await invite.getByLabel('نام و نام خانوادگی').inputValue()) === '' &&
+        (await invite.getByRole('combobox', { name: 'نقش', exact: true }).textContent()).includes('عضو تیم'),
+      'live mobile: another invitation restores a clean form and its default role',
+    );
+    await invite.getByRole('button', { name: 'انصراف' }).click();
     check(
       await visible(
         pending(owner)
