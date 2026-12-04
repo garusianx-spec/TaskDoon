@@ -45,31 +45,17 @@ export function TaskProjectField({
   );
 }
 
+const PRIORITY_SELECTED: Record<TaskPriority, string> = {
+  urgent:
+    'border-rose-600 bg-rose-100 text-rose-900 dark:border-rose-400 dark:bg-rose-950 dark:text-rose-200',
+  high: 'border-amber-600 bg-amber-100 text-amber-900 dark:border-amber-400 dark:bg-amber-950 dark:text-amber-200',
+  medium:
+    'border-cyan-600 bg-cyan-100 text-cyan-900 dark:border-cyan-400 dark:bg-cyan-950 dark:text-cyan-200',
+  low: 'border-fg-tertiary bg-sunken text-fg-primary',
+};
+
 export function TaskPrioritySelector({ model }: { readonly model: CreateTaskForm }) {
   const { form, setForm } = model;
-
-  const PRIORITY_CONFIG: Record<TaskPriority, { label: string; activeClass: string; dotClass: string }> = {
-    urgent: {
-      label: 'فوری',
-      activeClass: 'border-rose-500/80 bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30',
-      dotClass: 'bg-rose-500',
-    },
-    high: {
-      label: 'بالا',
-      activeClass: 'border-amber-500/80 bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30',
-      dotClass: 'bg-amber-500',
-    },
-    medium: {
-      label: 'متوسط',
-      activeClass: 'border-cyan-500/80 bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30',
-      dotClass: 'bg-cyan-500',
-    },
-    low: {
-      label: 'پایین',
-      activeClass: 'border-fg-tertiary bg-sunken text-fg-primary ring-1 ring-fg-tertiary/30',
-      dotClass: 'bg-fg-quaternary',
-    },
-  };
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -77,7 +63,6 @@ export function TaskPrioritySelector({ model }: { readonly model: CreateTaskForm
       <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="اولویت وظیفه">
         {TASK_PRIORITIES.map((entry) => {
           const selected = form.priority === entry.id;
-          const config = PRIORITY_CONFIG[entry.id];
           return (
             <button
               key={entry.id}
@@ -88,12 +73,12 @@ export function TaskPrioritySelector({ model }: { readonly model: CreateTaskForm
               className={cn(
                 'flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-caption font-medium transition-all max-sm:min-h-11',
                 selected
-                  ? config.activeClass
-                  : 'border-secondary/70 bg-sunken/40 text-fg-tertiary hover:border-secondary hover:bg-hover hover:text-fg-secondary',
+                  ? PRIORITY_SELECTED[entry.id]
+                  : 'border-secondary bg-sunken text-fg-secondary hover:border-secondary hover:bg-hover hover:text-fg-primary',
               )}
             >
               <FlagIcon size={13} className="shrink-0" />
-              <span>{config.label}</span>
+              <span>{entry.label}</span>
             </button>
           );
         })}
