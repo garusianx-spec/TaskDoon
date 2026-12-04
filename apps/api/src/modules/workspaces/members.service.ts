@@ -19,6 +19,8 @@ import { OutboxWriter } from '../../platform/outbox/outbox-writer.js';
 import { PresenceDirectory } from '../../platform/realtime/presence-directory.js';
 import { RealtimePublisher } from '../../platform/realtime/realtime-publisher.js';
 import { rooms } from '../../platform/realtime/rooms.js';
+import { StorageService } from '../../platform/storage/storage.js';
+import { ICON_URL_TTL_SECONDS } from '../users/users.service.js';
 import { AbilityFactory } from '../rbac/ability.js';
 import { MembershipService } from '../rbac/membership.service.js';
 
@@ -58,6 +60,7 @@ export class MembersService {
     private readonly outbox: OutboxWriter,
     private readonly abilities: AbilityFactory,
     private readonly memberships: MembershipService,
+    private readonly storage: StorageService,
     private readonly presence: PresenceDirectory,
     private readonly realtime: RealtimePublisher,
   ) {}
@@ -92,8 +95,10 @@ export class MembersService {
         .orderBy(asc(roles.rank), asc(users.fullName)),
     );
     const online = await this.presence.online(rows.map(({ u }) => u.id));
-    return rows.map(({ m, u, roleKey }) =>
-      this.view(m, u, roleKey as RoleId, member.ownerUserId, online.has(u.id)),
+    return Promise.all(
+      rows.map(({ m, u, roleKey }) =>
+        this.view(m, u, roleKey as RoleId, member.ownerUserId, online.has(u.id)),
+      ),
     );
   }
 
@@ -334,19 +339,23 @@ export class MembersService {
     if (!department) throw ApiError.validation([{ field: 'departmentId', message: 'unknown department' }]);
   }
 
-  private view(
+  private async view(
     m: typeof workspaceMembers.$inferSelect,
     u: typeof users.$inferSelect,
     role: RoleId,
     ownerUserId: string,
     online: boolean,
-  ): MemberView {
+  ): Promise<MemberView> {
     return {
       userId: u.id,
       fullName: u.fullName,
       phone: u.phone,
       email: u.email,
       avatarTone: u.avatarTone,
+      avatarUrl:
+        m.status === 'active' && u.avatarKey
+          ? await this.storage.presignGet(u.avatarKey, ICON_URL_TTL_SECONDS)
+          : null,
       role,
       isOwner: u.id === ownerUserId,
       departmentId: m.departmentId,

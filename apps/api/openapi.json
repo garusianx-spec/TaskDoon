@@ -1434,6 +1434,33 @@
         ]
       }
     },
+    "/api/v1/uploads/profile-avatar": {
+      "post": {
+        "operationId": "WorkspaceEntry_avatarTicket",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadTicketDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A presigned upload for the signed-in user’s profile photo (PNG, JPEG or WebP, at most 1 MB)",
+        "tags": [
+          "workspaces"
+        ]
+      }
+    },
     "/api/v1/invitations/accept": {
       "post": {
         "operationId": "WorkspaceEntry_accept",
@@ -16579,6 +16606,10 @@
               "slate"
             ]
           },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
           "locale": {
             "type": "string",
             "example": "fa-IR"
@@ -17032,6 +17063,10 @@
               "rose",
               "slate"
             ]
+          },
+          "avatarUploadKey": {
+            "type": "string",
+            "maxLength": 200
           }
         }
       },
@@ -17665,6 +17700,10 @@
               "rose",
               "slate"
             ]
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
           },
           "role": {
             "type": "string",

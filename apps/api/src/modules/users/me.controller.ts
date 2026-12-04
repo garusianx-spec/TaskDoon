@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
 import { Transform } from 'class-transformer';
 import type { AvatarTone, MeResponse, MeUser, MeWorkspace, RoleId, UpdateMeBody } from '@taskin/contracts';
 import { ROLE_IDS } from '@taskin/contracts';
@@ -29,6 +29,12 @@ export class UpdateMeDto implements UpdateMeBody {
   @IsOptional()
   @IsIn(AVATAR_TONES)
   readonly avatarTone?: AvatarTone;
+
+  @ApiPropertyOptional({ maxLength: 200 })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @MaxLength(200)
+  readonly avatarUploadKey?: string;
 }
 
 export class MeWorkspaceDto implements MeWorkspace {

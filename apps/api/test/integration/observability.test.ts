@@ -135,6 +135,9 @@ describe('M1 checklist: audit trail and correlation', () => {
     await traced('patch', '/api/v1/me', '/api/v1/me', (r) =>
       r.set(bearer(user)).send({ fullName: 'سارا کاظمی‌نژاد', email: 'sara@rahnama.ir' }),
     );
+    await traced('post', '/api/v1/uploads/profile-avatar', '/api/v1/uploads/profile-avatar', (r) =>
+      r.set(bearer(user)),
+    );
     const extra = await signIn(t, phone);
     await traced('delete', '/api/v1/auth/sessions/{id}', `/api/v1/auth/sessions/${extra.sessionId}`, (r) =>
       r.set(bearer(user)),

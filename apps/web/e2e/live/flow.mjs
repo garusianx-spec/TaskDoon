@@ -146,6 +146,64 @@ try {
   const font = await owner.evaluate(() => getComputedStyle(document.body).fontFamily);
   check(font.includes('IRANYekanX'), `IRANYekanX is the body font (${font})`);
 
+  const avatarPhoto = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAA20lEQVR4nM3O2wnDMBAFUdeTVlJPGkgxaSANxgGDsZEt7eo+FuZ7OMvj9YH0fn4hLaU06woAAmoAIKxmFgTXTIEYmjyIpEmCeJoMiKoJg9iaGEigCYA0mlGQTDMEUmr6ILGmA9Jr7kAWzSXIpWmDjJoGyKs5g+yaA6iCZgcV0WygOpo/qJQGBkJp1hUABNQAQFjNLAiumQIxNHkQSZME8TQZEFUTBrE1MZBAEwBpNKMgmWYIpNT0QWJNB6TX3IEsmkuQS9MGGTUNkFdzBtk1B1AFzQ4qotlAdTRrP9pPdzUqF6ihAAAAAElFTkSuQmCC',
+    'base64',
+  );
+  await owner.goto(`${base}/more/account`);
+  let photoPicker = owner.locator('main input[type=file]');
+  await photoPicker.setInputFiles({
+    name: 'document.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('not an image'),
+  });
+  check(
+    await visible(owner.getByRole('alert').filter({ hasText: 'فقط فایل تصویری پذیرفته می‌شود.' })),
+    'the avatar picker rejects a non-image with a Persian error',
+  );
+  await photoPicker.setInputFiles({
+    name: 'large.png',
+    mimeType: 'image/png',
+    buffer: Buffer.alloc(1024 * 1024 + 1),
+  });
+  check(
+    await visible(owner.getByRole('alert').filter({ hasText: 'حجم تصویر نباید بیشتر' })),
+    'the avatar picker rejects an oversized image',
+  );
+  const profileImage = () => owner.getByRole('main').locator('img[src*="/avatar/"]');
+  const loadedPhoto = () =>
+    eventually(() => profileImage().evaluate((img) => img.complete && img.naturalWidth > 0));
+  await photoPicker.setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: avatarPhoto });
+  check(
+    (await visible(owner.getByText('عکس پروفایل به‌روز شد.'))) && (await loadedPhoto()),
+    'profile photo saves through the real API and loads from object storage',
+  );
+  await owner.screenshot({ path: `${out}/profile-photo-desktop-1440.png` });
+  const photoViewport = owner.viewportSize();
+  await owner.setViewportSize({ width: 390, height: 844 });
+  await owner.reload();
+  check(
+    (await visible(owner.getByRole('button', { name: 'تغییر عکس پروفایل' }))) && (await loadedPhoto()),
+    'the profile photo remains visible after reload on mobile',
+  );
+  photoPicker = owner.locator('main input[type=file]');
+  await photoPicker.setInputFiles({ name: 'avatar-mobile.png', mimeType: 'image/png', buffer: avatarPhoto });
+  check(
+    (await visible(owner.getByText('عکس پروفایل به‌روز شد.'))) && (await loadedPhoto()),
+    'the mobile picker replaces the stored profile photo',
+  );
+  await owner.screenshot({ path: `${out}/profile-photo-mobile-390.png` });
+  await owner.setViewportSize(photoViewport);
+  await owner.goto(`${base}/feed`);
+  check(
+    await visible(
+      railOf(owner)
+        .getByRole('button', { name: /حساب کاربری/ })
+        .locator('img[src*="/avatar/"]'),
+    ),
+    'the uploaded photo also appears in the desktop profile menu trigger',
+  );
+
   /* ------------------------------------------------ owner: a project, then an invitation */
 
   await quickCreate(owner, 'پروژه جدید');

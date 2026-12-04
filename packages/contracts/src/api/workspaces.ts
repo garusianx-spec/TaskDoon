@@ -33,6 +33,7 @@ export interface UpdateMeBody {
   readonly fullName?: string;
   readonly email?: string | null;
   readonly avatarTone?: AvatarTone;
+  readonly avatarUploadKey?: string;
 }
 
 /* ============================== Workspaces ============================== */
@@ -128,6 +129,7 @@ export interface MemberView {
   readonly phone: string;
   readonly email: string | null;
   readonly avatarTone: AvatarTone;
+  readonly avatarUrl?: string | null;
   readonly role: RoleId;
   readonly isOwner: boolean;
   readonly departmentId: string | null;

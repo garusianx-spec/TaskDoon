@@ -27,6 +27,43 @@ describe('M1 checklist: authentication', () => {
     await t?.close();
   });
 
+  it('only claims uploads from the signed-in account and returns the stored profile photo after reload', async () => {
+    const owner = await signIn(t, randomPhone());
+    const other = await signIn(t, randomPhone());
+    const ticketResponse = await t.http().post('/api/v1/uploads/profile-avatar').set(bearer(owner));
+    expect(ticketResponse.status).toBe(201);
+    const ticket = ticketResponse.body;
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const form = new FormData();
+    for (const [name, value] of Object.entries(ticket.fields as Record<string, string>))
+      form.append(name, value);
+    form.append('Content-Type', 'image/png');
+    form.append('file', new Blob([png], { type: 'image/png' }), 'avatar.png');
+    expect((await fetch(ticket.url, { method: 'POST', body: form })).ok).toBe(true);
+    const stolen = await t
+      .http()
+      .patch('/api/v1/me')
+      .set(bearer(other))
+      .send({ avatarUploadKey: ticket.key });
+    expect(stolen.body.code).toBe('UPLOAD_INVALID');
+    const updated = await t
+      .http()
+      .patch('/api/v1/me')
+      .set(bearer(owner))
+      .send({ avatarUploadKey: ticket.key });
+    expect(updated.status).toBe(200);
+    expect(updated.body.avatarUrl).toContain(`/users/${owner.userId}/avatar/`);
+    const reloaded = await t.http().get('/api/v1/me').set(bearer(owner));
+    const image = await fetch(reloaded.body.user.avatarUrl);
+    expect(image.headers.get('content-type')).toBe('image/png');
+    expect(Buffer.from(await image.arrayBuffer())).toEqual(png);
+    const untouched = await t.http().get('/api/v1/me').set(bearer(other));
+    expect(untouched.body.user.avatarUrl).toBeNull();
+  });
+
   const refresh = (session: Session, extra: Record<string, string> = {}) =>
     t
       .http()
