@@ -43,7 +43,7 @@ describe('combined invitation creation contract audit', () => {
     expect(payload.tokens.inviter).toBe('مالک فضای کاری');
     expect(payload.tokens.workspace).toBe(workspace.name);
     const token = new SecretBox(t.env.APP_ENCRYPTION_KEY).open(payload.tokens.link!);
-    expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(token).toMatch(/^[A-Za-z0-9_-]{24}$/);
     const link = `https://taskdoone.ir/invite/${token}`;
     expect(JSON.stringify(payload)).not.toContain(token);
     const replay = await t
@@ -72,7 +72,7 @@ describe('combined invitation creation contract audit', () => {
     expect((await accept()).body.code).toBe('INVITATION_INVALID');
   });
 
-  it.each([undefined, '   '])('uses a fallback for unnamed recipients (%s)', async (name) => {
+  it.each([undefined, null, '', '   '])('rejects unnamed recipients on both channels (%s)', async (name) => {
     const { owner, workspace } = await ownerWithWorkspace(t);
     const phone = randomPhone();
     const response = await t
@@ -80,13 +80,16 @@ describe('combined invitation creation contract audit', () => {
       .post(`/api/v1/workspaces/${workspace.id}/invitations`)
       .set(bearer(owner))
       .set('Idempotency-Key', idempotencyKey())
-      .send({ recipients: [{ address: localForm(phone), name }], role: 'member' });
-    expect(response.status).toBe(201);
-    await t.flushNotifications();
-    const sms = t.sms.lastTo(phone)!;
-    expect(sms.tokens).toMatchObject({ name: 'همکار', inviter: 'مالک فضای کاری', workspace: workspace.name });
-    expect(sms.text).toBe(
-      `همکار عزیز، شما به فضای کاری «${workspace.name}» در تسک‌دون دعوت شده‌اید: ${sms.tokens.link}`,
+      .send({
+        recipients: [
+          { address: localForm(phone), name },
+          { address: 'test@example.test', name },
+        ],
+        role: 'member',
+      });
+    expect(response.status).toBe(400);
+    expect(response.body.errors.map((error: { field: string }) => error.field)).toEqual(
+      expect.arrayContaining(['recipients.0.name', 'recipients.1.name']),
     );
   });
 

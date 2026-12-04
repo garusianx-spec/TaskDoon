@@ -181,8 +181,8 @@ export interface CreateInvitationsBody {
   readonly recipients: readonly {
     readonly address: string;
     readonly channel?: InvitationChannel;
-    /** Optional personalization, never inferred from the address or inviter. */
-    readonly name?: string;
+    /** Display name provided for the invited colleague. */
+    readonly name: string;
   }[];
   readonly role: RoleId;
   readonly departmentId?: string | null;

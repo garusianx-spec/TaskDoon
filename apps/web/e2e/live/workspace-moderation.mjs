@@ -141,7 +141,7 @@ const ownId = own.body.id;
 const inviteFrom = logSize();
 const invited = await api('POST', `/workspaces/${watchedId}/invitations`, {
   token: owner.accessToken,
-  body: { recipients: [{ address: memberPhone }], role: 'member' },
+  body: { recipients: [{ address: memberPhone, name: 'همکار نمونه' }], role: 'member' },
   idempotent: true,
 });
 check(invited.status === 201, 'the owner invites her');

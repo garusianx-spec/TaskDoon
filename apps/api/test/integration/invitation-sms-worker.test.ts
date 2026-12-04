@@ -62,7 +62,7 @@ describe('delayed invitation report through real BullMQ workers', () => {
       .post(base)
       .set(bearer(owner))
       .set('Idempotency-Key', idempotencyKey())
-      .send({ recipients: [{ address: localForm(randomPhone()) }], role: 'member' });
+      .send({ recipients: [{ address: localForm(randomPhone()), name: 'همکار نمونه' }], role: 'member' });
     expect(created.status).toBe(201);
     const id = created.body.created[0].id as string;
     const delivery = async () =>

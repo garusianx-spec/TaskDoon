@@ -644,60 +644,48 @@ await page.keyboard.press('Escape');
 await page.goto(base + '/directory', { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'دعوت همکار' }).first().click();
 const invite = page.getByRole('dialog', { name: 'دعوت همکار' });
-const field = invite.getByRole('textbox', { name: 'ایمیل یا شماره موبایل همکاران' });
-await field.click();
-await page.keyboard.type('0912 111 2233');
-check(
-  await eventually(async () => (await field.inputValue()) === '0912 111 2233'),
-  'spaces inside a phone number do not split it',
-);
-await page.keyboard.press('Enter');
-await page.keyboard.type('new.person@rahnama.ir,');
-await page.keyboard.type('+98 912 344 5566');
-await page.keyboard.press('Enter');
+const field = invite.getByLabel('ایمیل یا شماره موبایل همکار');
+const inviteName = invite.getByLabel('نام همکار');
+const addColleague = invite.getByRole('button', { name: 'افزودن همکار' });
+async function addInvitee(name, address) {
+  await inviteName.fill(name);
+  await field.fill(address);
+  await addColleague.click();
+}
+await field.fill('0912 111 2233');
+check((await field.inputValue()) === '0912 111 2233', 'spaces inside a phone number do not split it');
+await addInvitee('همکار پیامکی', '0912 111 2233');
+await addInvitee('همکار ایمیلی', 'new.person@rahnama.ir');
+await addInvitee('عضو فعلی', '+98 912 344 5566');
 check(
   await visible(invite.getByText('از قبل عضو سازمان است.')),
   'existing member detected by normalised phone',
 );
-await page.keyboard.type('۰۹۳۵۱۲۳۴۵۶۷');
-await page.keyboard.press('Enter');
-await pause(150);
-await page.keyboard.type('12345');
-await page.keyboard.press('Enter');
-await pause(150);
-const chipsInvite = invite
-  .locator('[data-channel]')
-  .filter({ has: page.getByRole('button', { name: /^حذف / }) });
-const chipTexts = (channel) => invite.locator(`span[data-channel=${channel}]`).allTextContents();
-const onlyChip = (texts, value) => texts.length === 1 && texts[0].includes(value);
-check(
-  await eventually(async () => onlyChip(await chipTexts('sms'), '۰۹۱۲ ۱۱۱ ۲۲۳۳')),
-  `mobile normalised into an SMS chip (${(await chipTexts('sms')).join('|')})`,
-);
-check(
-  await eventually(async () => onlyChip(await chipTexts('email'), 'new.person@rahnama.ir')),
-  'email chip on the email channel',
-);
-await page.keyboard.type('۰۹۳۵۱۲۳۴۵۶۷');
-await page.keyboard.press('Enter');
+await addInvitee('دعوت قبلی', '۰۹۳۵۱۲۳۴۵۶۷');
 check(
   await visible(invite.getByText('دعوت‌نامه در انتظار دارد.')),
   'pending invite detected across digit scripts',
 );
-await page.keyboard.type('12345');
-await page.keyboard.press('Enter');
+await addInvitee('شماره نامعتبر', '12345');
 check(
   await visible(invite.getByText(/شماره موبایل معتبری نیست/)),
   'invalid number rejected with a phone-specific message',
 );
 check(
-  await eventually(
-    async () =>
-      (await invite.locator('li[data-channel=sms]').count()) >= 1 &&
-      (await invite.locator('li[data-channel=email]').count()) >= 1,
-  ),
+  await visible(invite.locator('[data-recipient-channel=sms]').getByText('۰۹۱۲ ۱۱۱ ۲۲۳۳')),
+  'mobile normalised into an SMS entry',
+);
+check(
+  await visible(invite.locator('[data-recipient-channel=email]').getByText('new.person@rahnama.ir')),
+  'email entry on the email channel',
+);
+check(
+  (await invite.locator('li[data-channel=sms]').count()) >= 1 &&
+    (await invite.locator('li[data-channel=email]').count()) >= 1,
   'pending queue shows both channels',
 );
+await inviteName.fill('');
+await field.fill('');
 await page.screenshot({ path: `${out}/r2_invite.png` });
 await invite.getByRole('button', { name: /ارسال/ }).click();
 await pause(300);

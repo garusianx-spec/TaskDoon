@@ -86,22 +86,35 @@ check(
   'milestone appears on calendar',
 );
 
-// Invite colleagues with chip validation
+// Add named colleagues one at a time
 await rail.getByRole('button', { name: 'ایجاد سریع' }).click();
 await page.getByRole('menuitem', { name: 'دعوت همکار' }).click();
 dialog = page.getByRole('dialog', { name: 'دعوت همکار' });
-const emails = dialog.getByLabel('ایمیل یا شماره موبایل همکاران');
-await emails.fill('mina.karimi@rahnama.ir, bad-address, arash.kaviani@rahnama.ir');
-await emails.press('Enter');
-check(await visible(dialog.getByText('mina.karimi@rahnama.ir')), 'valid email became a chip');
+const emails = dialog.getByLabel('ایمیل یا شماره موبایل همکار');
+const inviteName = dialog.getByLabel('نام همکار');
+const addColleague = dialog.getByRole('button', { name: 'افزودن همکار' });
+await emails.fill('mina.karimi@rahnama.ir');
+await addColleague.click();
+check(await visible(dialog.getByText('نام همکار را وارد کنید.')), 'invitee name is required');
+await inviteName.fill('مینا کریمی');
+await emails.fill('mina.karimi@rahnama.ir, second@rahnama.ir');
+await addColleague.click();
 check(
-  await visible(dialog.getByRole('alert').getByText('bad-address نه ایمیل معتبر است و نه شماره موبایل.')),
-  'invalid email flagged',
+  await visible(dialog.getByText('هر بار فقط یک ایمیل یا شماره موبایل وارد کنید.')),
+  'multiple addresses are rejected',
 );
-check(
-  await visible(dialog.getByRole('alert').getByText('arash.kaviani@rahnama.ir از قبل عضو سازمان است.')),
-  'existing member flagged',
-);
+await emails.fill('mina.karimi@rahnama.ir');
+await addColleague.click();
+check(await visible(dialog.getByText('mina.karimi@rahnama.ir')), 'valid email is added with its name');
+await inviteName.fill('همکار آزمایشی');
+await emails.fill('bad-address');
+await addColleague.click();
+check(await visible(dialog.getByText('نه ایمیل معتبر است و نه شماره موبایل.')), 'invalid email flagged');
+await emails.fill('arash.kaviani@rahnama.ir');
+await addColleague.click();
+check(await visible(dialog.getByText('از قبل عضو سازمان است.')), 'existing member flagged');
+await inviteName.fill('');
+await emails.fill('');
 await page.screenshot({ path: `${out}/o_invite.png` });
 await dialog.getByRole('button', { name: 'ارسال دعوت‌نامه' }).click();
 await page.goto(base + '/directory', { waitUntil: 'networkidle' });

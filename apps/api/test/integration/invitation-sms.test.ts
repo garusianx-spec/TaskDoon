@@ -86,7 +86,7 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
       .set(bearer(owner))
       .set('Idempotency-Key', idempotencyKey())
       .send({
-        recipients: recipients.map((address) => ({ address })),
+        recipients: recipients.map((address) => ({ address, name: 'همکار نمونه' })),
         role: 'member',
         ...(departmentId ? { departmentId } : {}),
       });
@@ -129,7 +129,7 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
       NAME: 'همکار نمونه',
       INVITER: 'مالک فضای کاری',
       WORKSPACE: workspace.name,
-      LINK: expect.stringMatching(/^[A-Za-z0-9_-]+$/),
+      LINK: expect.stringMatching(/^[A-Za-z0-9_-]{24}$/),
     });
     await coolDownElapsed(id);
     refused.delete(mobile);
@@ -189,7 +189,7 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
     expect(attempts).toHaveLength(2);
     expect(attempts[0]?.parameters).toEqual(
       expect.arrayContaining([
-        { name: 'NAME', value: 'همکار' },
+        { name: 'NAME', value: 'همکار نمونه' },
         { name: 'INVITER', value: 'مالک فضای کاری' },
         { name: 'LINK', value: expect.stringMatching(/^[A-Za-z0-9_-]+$/) },
       ]),
@@ -332,7 +332,7 @@ describe('invitation-only SMS.ir attempt lifecycle', () => {
         .post(path)
         .set(bearer(inviter))
         .set('Idempotency-Key', idempotencyKey())
-        .send({ recipients: [{ address: localForm(randomPhone()) }], role: 'member' });
+        .send({ recipients: [{ address: localForm(randomPhone()), name: 'همکار نمونه' }], role: 'member' });
       expect(created.status).toBe(201);
       const id = created.body.created[0].id as string;
       await limited.admin.query(`update invitations set sms_attempts = $2::jsonb where id = $1`, [

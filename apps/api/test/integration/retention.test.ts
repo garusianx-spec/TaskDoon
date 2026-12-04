@@ -86,7 +86,7 @@ describe('Phase 3.1: project channels, the project trash and departed members', 
       .post(`${base()}/invitations`)
       .set(bearer(owner))
       .set('Idempotency-Key', idempotencyKey())
-      .send({ recipients: [{ address: localForm(session.phone) }], role: 'member' });
+      .send({ recipients: [{ address: localForm(session.phone), name: 'همکار نمونه' }], role: 'member' });
     expectStatus(sent, 201);
     await t.flushNotifications();
     const link = t.sms.lastTo(session.phone)?.tokens.link;

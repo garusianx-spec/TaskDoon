@@ -17449,12 +17449,14 @@
           },
           "name": {
             "type": "string",
+            "minLength": 1,
             "maxLength": 120,
-            "description": "Explicit invitee name for SMS personalization"
+            "description": "Display name of the invited colleague"
           }
         },
         "required": [
-          "address"
+          "address",
+          "name"
         ]
       },
       "CreateInvitationsDto": {

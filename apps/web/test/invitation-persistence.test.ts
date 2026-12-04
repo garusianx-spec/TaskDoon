@@ -33,7 +33,7 @@ describe('invitation persistence', () => {
       .spyOn(api.workspaces, 'invite')
       .mockResolvedValue({ created: [invitation], rejected: [] });
     const draft = {
-      recipients: [{ address: 'person@example.test', channel: 'email' as const }],
+      recipients: [{ address: 'person@example.test', channel: 'email' as const, name: 'همکار نمونه' }],
       role: 'member' as const,
       department: 'department-id',
       message: '',
@@ -62,7 +62,7 @@ describe('invitation persistence', () => {
     await expect(
       store.inviteMembers(
         {
-          recipients: [{ address: 'person@example.test', channel: 'email' }],
+          recipients: [{ address: 'person@example.test', channel: 'email', name: 'همکار نمونه' }],
           role: 'member',
           department: 'foreign',
           message: '',

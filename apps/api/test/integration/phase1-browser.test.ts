@@ -189,7 +189,7 @@ describe.skipIf(process.env.PHASE1_BROWSER !== '1')('Phase 1 browser / real loca
       .post(`/api/v1/workspaces/${workspaceId}/invitations`)
       .set(bearer(owner))
       .set('Idempotency-Key', idempotencyKey())
-      .send({ recipients: [{ address: localForm(phone) }], role: 'member' });
+      .send({ recipients: [{ address: localForm(phone), name: 'همکار نمونه' }], role: 'member' });
     expect(created.status).toBe(201);
     const invitationId = created.body.created[0].id as string;
     await page.goto(`${base}/directory`);

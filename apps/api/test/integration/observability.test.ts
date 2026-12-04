@@ -214,7 +214,7 @@ describe('M1 checklist: audit trail and correlation', () => {
         r
           .set(bearer(user))
           .set('Idempotency-Key', idempotencyKey())
-          .send({ recipients: [{ address: 'temp@rahnama.ir' }], role: 'member' }),
+          .send({ recipients: [{ address: 'temp@rahnama.ir', name: 'همکار نمونه' }], role: 'member' }),
     );
     await traced(
       'delete',
@@ -227,7 +227,7 @@ describe('M1 checklist: audit trail and correlation', () => {
       .post(`${ws}/invitations`)
       .set(bearer(user))
       .set('Idempotency-Key', idempotencyKey())
-      .send({ recipients: [{ address: localForm(randomPhone()) }], role: 'member' });
+      .send({ recipients: [{ address: localForm(randomPhone()), name: 'همکار نمونه' }], role: 'member' });
     expect(smsRetry.status).toBe(201);
     const smsRetryId = smsRetry.body.created[0].id as string;
     await t.admin.query(`update invitations set sms_attempts = $2::jsonb where id = $1`, [
@@ -977,7 +977,7 @@ describe('M1 checklist: audit trail and correlation', () => {
       .set('Idempotency-Key', idempotencyKey())
       .set('X-Request-Id', requestId)
       .set('traceparent', `00-${traceId}-${randomBytes(8).toString('hex')}-01`)
-      .send({ recipients: [{ address: localForm(phone) }], role: 'member' });
+      .send({ recipients: [{ address: localForm(phone), name: 'همکار نمونه' }], role: 'member' });
     expect(response.status).toBe(201);
     await t.flushNotifications();
 

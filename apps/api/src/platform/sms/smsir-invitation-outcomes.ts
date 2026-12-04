@@ -1,4 +1,5 @@
 import type { InvitationSmsFailure } from '@taskin/contracts';
+import { SMS_IR_INVITE_LINK_TOO_LONG } from './sms.js';
 
 export interface InvitationSendFailure {
   readonly status: 'failed' | 'unknown';
@@ -16,6 +17,7 @@ const failed = (failureCode: InvitationSmsFailure, retryable = false): Invitatio
  * This interprets invitation outcomes only; the shared provider/OTP implementation is unchanged.
  */
 export function smsirInvitationSendFailure(cause: string): InvitationSendFailure | null {
+  if (cause === `smsir: ${SMS_IR_INVITE_LINK_TOO_LONG}`) return failed('template_rejected', true);
   if (cause === 'smsir: circuit open') return failed('provider_unavailable', true);
   if (cause === 'smsir: smsir has no template for invite') return failed('template_rejected');
   const status = /^smsir: smsir status (\d+)$/.exec(cause)?.[1];

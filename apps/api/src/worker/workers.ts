@@ -50,11 +50,15 @@ function inviteMail(params: Readonly<Record<string, string>>): {
 } {
   const workspace = params.workspace ?? '';
   const link = params.link ?? '';
+  const greeting = params.name ? `${params.name} عزیز،` : '';
+  const invitation = params.inviter
+    ? `«${params.inviter}» شما را به فضای کاری «${workspace}» در تسک‌دون دعوت کرده است.`
+    : `شما به فضای کاری «${workspace}» در تسک‌دون دعوت شده‌اید.`;
   const note = params.message ? `\n\n«${params.message}»` : '';
   return {
     subject: `دعوت به فضای کاری «${workspace}» در تسک‌دون`,
-    text: `شما به فضای کاری «${workspace}» در تسک‌دون دعوت شده‌اید.${note}\n\nبرای پیوستن: ${link}\n\nاین پیوند تا هفت روز معتبر است.`,
-    html: `<div dir="rtl" style="font-family:Vazirmatn,Tahoma,sans-serif"><p>شما به فضای کاری «${escapeHtml(workspace)}» در تسک‌دون دعوت شده‌اید.</p>${
+    text: `${greeting ? `${greeting}\n\n` : ''}${invitation}${note}\n\nبرای پیوستن: ${link}\n\nاین پیوند تا هفت روز معتبر است.`,
+    html: `<div dir="rtl" style="font-family:Vazirmatn,Tahoma,sans-serif">${greeting ? `<p>${escapeHtml(greeting)}</p>` : ''}<p>${escapeHtml(invitation)}</p>${
       params.message ? `<blockquote>${escapeHtml(params.message)}</blockquote>` : ''
     }<p><a href="${escapeHtml(link)}">پیوستن به فضای کاری</a></p><p>این پیوند تا هفت روز معتبر است.</p></div>`,
   };
