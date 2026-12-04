@@ -53,6 +53,7 @@ export function OverlayHost() {
   }, [liveStore]);
   const hasPassword = live?.status.user?.hasPassword ?? false;
   const memberPermissions = state.permissions[currentUser.role].members;
+  const canCreateProject = isWorkspaceOwner || state.permissions[currentUser.role].boards.create;
   useInvitationRefresh(
     active?.kind === 'invite-member' && (isWorkspaceOwner || memberPermissions.view),
     activeWorkspace.id,
@@ -95,7 +96,7 @@ export function OverlayHost() {
         timeZone={activeWorkspace.timeZone}
         currentUserId={currentUser?.id}
         {...(fixedProjectId ? { fixedProjectId } : {})}
-        onCreateProject={() => open({ kind: 'project-composer' })}
+        {...(canCreateProject ? { onCreateProject: () => open({ kind: 'project-composer' }) } : {})}
         onClose={close}
         onSubmit={async (draft, files, commandId) => {
           await createTask(draft, files, commandId);
@@ -104,14 +105,14 @@ export function OverlayHost() {
       />
 
       <ProjectLimitDialog
-        open={active?.kind === 'project-composer' && atProjectLimit}
+        open={canCreateProject && active?.kind === 'project-composer' && atProjectLimit}
         limit={projectLimit ?? 0}
         plan={activeWorkspace.plan}
         onClose={close}
       />
 
       <CreateProjectModal
-        open={active?.kind === 'project-composer' && !atProjectLimit}
+        open={canCreateProject && active?.kind === 'project-composer' && !atProjectLimit}
         projectCount={state.projects.length}
         departments={state.departments}
         members={state.users}
