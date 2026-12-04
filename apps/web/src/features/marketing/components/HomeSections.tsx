@@ -11,6 +11,7 @@ import { PricingPlans } from '@/features/marketing/components/PricingPlans';
 import { ProductJourney } from '@/features/marketing/components/ProductJourney';
 import { WorkspacePreview } from '@/features/marketing/components/WorkspacePreview';
 import { BlogCard } from './BlogCard';
+import { HomeFeatureGrid } from './HomeFeatureGrid';
 import { trackCtaClick } from '@/lib/analytics';
 
 const FEATURE_PREVIEWS = new Map([
@@ -207,6 +208,13 @@ export function HomeSection({
             </article>
           ))}
         </div>
+      </>,
+    );
+  if (section.type === 'feature-grid' && section.data?.presentation === 'home-feature-grid')
+    return wrap(
+      <>
+        <Heading section={section} />
+        <HomeFeatureGrid items={items} renderMedia={(item) => item.media && <Media media={item.media} />} />
       </>,
     );
   if (section.type === 'feature-grid')
