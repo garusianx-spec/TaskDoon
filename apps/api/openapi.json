@@ -55,6 +55,70 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/billing/offer": {
+      "get": {
+        "operationId": "Billing_offer",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/billing/payments/{transactionId}": {
+      "get": {
+        "operationId": "Billing_status",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "transactionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "billing"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/billing/payments/{transactionId}/verify": {
       "post": {
         "operationId": "Billing_verify",
@@ -15556,6 +15620,13 @@
         "properties": {
           "planId": {
             "type": "string"
+          },
+          "expectedAmount": {
+            "type": "number",
+            "minimum": 1
+          },
+          "expectedSandbox": {
+            "type": "boolean"
           }
         },
         "required": [
