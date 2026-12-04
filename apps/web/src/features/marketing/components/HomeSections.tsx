@@ -217,13 +217,19 @@ export function HomeSection({
   if (section.type === 'benefits' || section.type === 'steps')
     return wrap(
       <>
-        <Heading section={section} />
+        <HomeEntrance enabled={isHome && section.type === 'steps'} offset={8}>
+          <div>
+            <Heading section={section} />
+          </div>
+        </HomeEntrance>
         <div className={`home-outcomes ${section.type === 'steps' ? 'home-start-steps' : ''}`}>
           {items.map((item, index) => (
             <HomeEntrance enabled={isHome} key={item.id ?? index} index={index}>
-              <article>
+              <article className={isHome && section.type === 'steps' ? motionStyles.stepCard : undefined}>
                 {section.type === 'steps' && (
-                  <span className="home-step-number">{new Intl.NumberFormat('fa-IR').format(index + 1)}</span>
+                  <span className={`home-step-number ${isHome ? motionStyles.stepNumber : ''}`}>
+                    {new Intl.NumberFormat('fa-IR').format(index + 1)}
+                  </span>
                 )}
                 <h3>{item.title}</h3>
                 <p>{item.description}</p>

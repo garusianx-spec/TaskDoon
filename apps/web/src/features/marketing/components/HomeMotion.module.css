@@ -162,12 +162,15 @@
 
   .faqItem:hover,
   .logoItem:hover,
-  .testimonialCard:hover {
+  .testimonialCard:hover,
+  .stepCard:hover {
     transform: none;
   }
 
   .logoItem,
-  .testimonialCard {
+  .testimonialCard,
+  .stepCard,
+  .stepNumber {
     transition: none;
   }
 }
@@ -405,4 +408,30 @@
   .logosGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.stepCard {
+  transition:
+    transform 180ms ease-out,
+    border-color 180ms ease-out,
+    background-color 180ms ease-out;
+}
+
+.stepCard:hover {
+  transform: translateY(-2px);
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+.stepNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 180ms ease-out,
+    color 180ms ease-out;
+}
+
+.stepCard:hover .stepNumber {
+  transform: scale(1.08);
+  color: rgb(var(--brand-300));
 }
