@@ -217,10 +217,9 @@ check(
 );
 await menuFor('بازبینی امنیتی').click();
 await page.getByRole('menuitem', { name: 'تغییر نام ستون' }).click();
-await page.keyboard.press('Control+a');
-await page.keyboard.type('بازبینی نهایی');
-await page.keyboard.press('Enter');
-await pause(300);
+const columnName = page.getByRole('textbox', { name: 'نام تازه ستون بازبینی امنیتی', exact: true });
+await columnName.fill('بازبینی نهایی');
+await columnName.press('Enter');
 check(
   await eventually(async () => (await board.locator('[aria-label="ستون بازبینی نهایی"]').count()) === 1),
   'rename column inline',
