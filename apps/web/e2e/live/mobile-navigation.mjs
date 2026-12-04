@@ -50,9 +50,9 @@ export async function verifyMobileNavigation(
     await goToMembers(owner);
     const invite = inviteDialog(owner);
     await main(owner).getByRole('button', { name: 'دعوت همکار', exact: true }).click();
-    const recipient = invite.getByLabel('ایمیل یا شماره موبایل همکاران');
+    const recipient = invite.getByLabel('ایمیل یا شماره موبایل');
     await recipient.fill(managerPhone);
-    await recipient.press('Enter');
+    await invite.getByLabel('نام و نام خانوادگی').fill('همکار آزمایشی');
     await invite.getByRole('combobox', { name: 'نقش', exact: true }).click();
     await owner.getByRole('option', { name: /^مدیر سیستم/ }).click();
     const invitation = await readInvitation(() =>
@@ -68,7 +68,7 @@ export async function verifyMobileNavigation(
     const shortcut = await inviteFromQuickCreate(owner);
     await shortcut.click();
     await recipient.fill(pendingPhone);
-    await recipient.press('Enter');
+    await invite.getByLabel('نام و نام خانوادگی').fill('همکار آزمایشی');
     await readInvitation(() => invite.getByRole('button', { name: 'ارسال دعوت‌نامه' }).click());
     check(
       await visible(
@@ -104,7 +104,7 @@ export async function verifyMobileNavigation(
     await main(manager).getByRole('button', { name: 'دعوت همکار', exact: true }).click();
     const managerInvite = inviteDialog(manager);
     check(
-      (await visible(managerInvite.getByLabel('ایمیل یا شماره موبایل همکاران'))) &&
+      (await visible(managerInvite.getByLabel('ایمیل یا شماره موبایل'))) &&
         (await managerInvite.getByRole('button', { name: /^لغو دعوت/ }).count()) === 0,
       'live mobile: the workspace admin can invite with the existing form and needs delete permission to revoke',
     );

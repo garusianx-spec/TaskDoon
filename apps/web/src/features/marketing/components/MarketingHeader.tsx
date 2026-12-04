@@ -5,18 +5,25 @@ import { usePathname } from 'next/navigation';
 import type { SiteLink as SiteLinkType } from '@taskin/contracts';
 import { MarketingLogo } from '@/features/marketing/components/MarketingLogo';
 import { SiteLink, Arrow } from '@/features/marketing/components/SiteLink';
+import { MoonIcon, SunIcon } from '@/components/icons';
+import { IconButton } from '@/components/ui/IconButton';
 import { trackCtaClick } from '@/lib/analytics';
+import { cn } from '@/lib/utils';
 
 export function MarketingHeader({
   links,
   cta,
   siteName,
   logo,
+  theme,
+  onToggleTheme,
 }: {
   links: SiteLinkType[];
   cta: SiteLinkType | null;
   siteName: string;
   logo?: unknown;
+  theme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -33,7 +40,10 @@ export function MarketingHeader({
   }, [pathname]);
   return (
     <header
-      className={`marketing-header ${scrolled ? 'is-scrolled' : ''}`}
+      className={cn('marketing-header', {
+        'is-scrolled': scrolled,
+        'marketing-header--pricing': pathname === '/pricing',
+      })}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           setOpen(false);
@@ -74,6 +84,15 @@ export function MarketingHeader({
               {cta.label}
               <Arrow />
             </SiteLink>
+          )}
+          {theme && onToggleTheme && (
+            <IconButton
+              label={theme === 'dark' ? 'تغییر به تم روشن' : 'تغییر به تم تیره'}
+              icon={theme === 'dark' ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+              variant="secondary"
+              className="size-11 shrink-0 rounded-lg"
+              onClick={onToggleTheme}
+            />
           )}
           <button
             ref={toggle}

@@ -3,11 +3,10 @@
 import type { CreateInvitationsResult, Department, Invitation } from '@taskin/contracts';
 import type { InvitationDraft } from '@/store/workspace-reducer';
 import { ROLES } from '@/data/reference';
-import { cn } from '@/lib/utils';
 import { formatCount } from '@/lib/format';
 import { CHANNEL_LABELS, formatRecipient } from '@taskin/text';
 import { Badge, Button, IconButton, Input, Modal, Select, Textarea } from '@/components/ui';
-import { CloseIcon, MobileIcon, SendIcon, SmsIcon, UserAddIcon } from '@/components/icons';
+import { AddIcon, CloseIcon, SendIcon, UserAddIcon } from '@/components/icons';
 import {
   CHANNEL_ICONS,
   PendingInvitationRow,
@@ -43,25 +42,22 @@ export function InviteMemberModal({
 }: InviteMemberModalProps) {
   const {
     recipients,
-    setRecipients,
-    pendingText,
-    setPendingText,
+    fields,
+    errors,
     problems,
+    change,
+    addRecipient,
+    removeRecipient,
     role,
     setRole,
     department,
     setDepartment,
     message,
     setMessage,
-    inputRef,
+    nameRef,
+    addressRef,
     id,
-    commit,
-    onKeyDown,
-    onPaste,
     submit,
-    emptyError,
-    byEmail,
-    bySms,
     submitting,
     submitError,
   } = useInvitationForm({ open, invitations, departments, onSubmit });
@@ -74,141 +70,116 @@ export function InviteMemberModal({
       }}
       size="md"
       title="دعوت همکار"
-      description="همکاران را با ایمیل یا شماره موبایل دعوت کنید و نقش و دپارتمان آن‌ها را از همین ابتدا تعیین کنید."
+      description="برای هم‌تیمی‌هایتان دعوت‌نامه بفرستید تا به فضای کاری بپیوندند."
+      className="max-sm:max-h-[90dvh] max-sm:[&>div]:px-4 [&>footer]:shrink-0 max-sm:[&>footer]:px-4 [&>header]:shrink-0 max-sm:[&>header]:px-4"
       icon={<UserAddIcon size={20} />}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={submitting}>
+          <Button variant="secondary" className="min-h-11" onClick={onClose} disabled={submitting}>
             انصراف
           </Button>
-          <Button onClick={() => void submit()} disabled={submitting} iconStart={<SendIcon size={18} />}>
-            {recipients.length > 1 ? `ارسال ${formatCount(recipients.length)} دعوت‌نامه` : 'ارسال دعوت‌نامه'}
+          <Button
+            className="min-h-11"
+            onClick={() => void submit()}
+            loading={submitting}
+            iconStart={<SendIcon size={18} />}
+          >
+            ارسال دعوت‌نامه
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-recipients`} className="text-body-sm font-medium text-fg-secondary">
-            ایمیل یا شماره موبایل همکاران
-          </label>
-          <div
-            className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border border-primary bg-surface px-2 py-1.5 shadow-xs transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand"
-            onClick={() => inputRef.current?.focus()}
+        <form
+          className="grid gap-3 sm:grid-cols-2"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            addRecipient();
+          }}
+        >
+          <Input
+            ref={nameRef}
+            label="نام و نام خانوادگی"
+            placeholder="مثلاً سارا محمدی"
+            value={fields.name}
+            onChange={(event) => change('name', event.target.value)}
+            maxLength={120}
+            required
+            disabled={submitting}
+            {...(errors.name ? { error: errors.name } : {})}
+            className="min-h-11"
+            data-autofocus
+          />
+          <Input
+            ref={addressRef}
+            label="ایمیل یا شماره موبایل"
+            placeholder="name@company.com یا ۰۹۱۲…"
+            value={fields.address}
+            onChange={(event) => change('address', event.target.value)}
+            maxLength={254}
+            dir="ltr"
+            autoCapitalize="off"
+            autoComplete="off"
+            spellCheck={false}
+            required
+            disabled={submitting}
+            {...(errors.address ? { error: errors.address } : {})}
+            className="min-h-11 text-left"
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={submitting}
+            className="min-h-11 sm:w-fit"
+            iconStart={<AddIcon size={16} />}
           >
+            افزودن همکار دیگر
+          </Button>
+        </form>
+        {recipients.length > 0 && (
+          <ul aria-label="آماده ارسال" className="flex flex-col gap-2">
             {recipients.map((recipient) => {
               const Icon = CHANNEL_ICONS[recipient.channel];
               const display = formatRecipient(recipient);
+              const problem = problems[recipient.address];
               return (
-                <span
+                <li
                   key={recipient.address}
-                  data-channel={recipient.channel}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-secondary bg-sunken pe-1 ps-2 text-caption font-medium text-fg-primary"
+                  className="flex min-w-0 items-center gap-2 rounded-lg border border-secondary bg-sunken px-3 py-1.5"
+                  data-recipient-channel={recipient.channel}
                 >
-                  <Icon size={13} className="shrink-0 text-fg-tertiary" />
-                  <span className="sr-only">{`${CHANNEL_LABELS[recipient.channel]}: `}</span>
-                  <span className={cn('latin-inline', recipient.channel === 'sms' && 'numeric')}>
-                    {display}
-                  </span>
+                  <Icon size={16} className="shrink-0 text-fg-tertiary" aria-hidden="true" />
+                  <div className="min-w-0 flex-1 text-body-sm">
+                    <p className="break-words font-medium text-fg-primary">{recipient.name}</p>
+                    <span className="sr-only">{`${CHANNEL_LABELS[recipient.channel]}: `}</span>
+                    <bdi dir="ltr" className="break-all text-fg-secondary">
+                      {display}
+                    </bdi>
+                    {problem && (
+                      <p role="alert" className="text-caption text-status-blocked">
+                        {problem}
+                      </p>
+                    )}
+                  </div>
                   <IconButton
                     label={`حذف ${display}`}
-                    icon={<CloseIcon size={12} />}
-                    size="xs"
-                    className="size-5"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setRecipients((current) =>
-                        current.filter((entry) => entry.address !== recipient.address),
-                      );
-                    }}
+                    icon={<CloseIcon size={14} />}
+                    className="size-11 shrink-0"
+                    disabled={submitting}
+                    onClick={() => removeRecipient(recipient.address)}
                   />
-                </span>
+                </li>
               );
             })}
-            <input
-              ref={inputRef}
-              id={`${id}-recipients`}
-              type="text"
-              dir="ltr"
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              value={pendingText}
-              onChange={(event) => setPendingText(event.target.value)}
-              onKeyDown={onKeyDown}
-              onPaste={onPaste}
-              onBlur={() => pendingText.trim() && commit(pendingText)}
-              placeholder={recipients.length === 0 ? 'name@company.ir · 0912 123 4567' : ''}
-              aria-describedby={`${id}-hint`}
-              aria-invalid={emptyError || problems.length > 0 || undefined}
-              className="h-7 min-w-40 flex-1 bg-transparent px-1 text-body text-fg-primary outline-none placeholder:text-fg-placeholder focus-visible:ring-0 focus-visible:ring-offset-0"
-              data-autofocus
-            />
-          </div>
-          <p id={`${id}-hint`} className="text-caption text-fg-tertiary">
-            به ایمیل‌ها دعوت‌نامه ایمیلی و به شماره‌های موبایل پیامک ارسال می‌شود. چند مورد را با ویرگول،
-            فاصله یا Enter از هم جدا کنید.
-          </p>
-          {recipients.length > 0 && (
-            <p
-              className="flex flex-wrap items-center gap-3 text-caption text-fg-secondary numeric"
-              aria-live="polite"
-            >
-              {byEmail > 0 && (
-                <span className="inline-flex items-center gap-1">
-                  <SmsIcon size={14} className="text-fg-tertiary" />
-                  {`${formatCount(byEmail)} دعوت با ایمیل`}
-                </span>
-              )}
-              {bySms > 0 && (
-                <span className="inline-flex items-center gap-1">
-                  <MobileIcon size={14} className="text-fg-tertiary" />
-                  {`${formatCount(bySms)} دعوت با پیامک`}
-                </span>
-              )}
-            </p>
-          )}
-          {(problems.length > 0 || emptyError) && (
-            <ul className="flex flex-col gap-0.5" role="alert">
-              {emptyError && (
-                <li className="text-caption text-status-blocked">
-                  دست‌کم یک ایمیل یا شماره موبایل وارد کنید.
-                </li>
-              )}
-              {problems.map((problem) => (
-                <li key={problem.token} className="text-caption text-status-blocked">
-                  <bdi className="font-medium">{problem.token}</bdi>
-                  {` ${problem.reason}`}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+          </ul>
+        )}
 
-        {recipients
-          .filter((recipient) => recipient.channel === 'sms')
-          .map((recipient) => (
-            <Input
-              key={recipient.address}
-              label={`نام دعوت‌شونده برای ${formatRecipient(recipient)} (اختیاری)`}
-              hint="با وارد کردن نام، پیامک دعوت شخصی‌سازی می‌شود. بدون نام، متن عمومی ارسال می‌شود."
-              value={recipient.name ?? ''}
-              maxLength={120}
-              disabled={submitting}
-              onChange={(event) => {
-                const name = event.target.value;
-                setRecipients((current) =>
-                  current.map((entry) => (entry.address === recipient.address ? { ...entry, name } : entry)),
-                );
-              }}
-            />
-          ))}
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Select
             label="نقش"
             hideLabel={false}
+            className="min-h-11"
             value={role}
             onValueChange={setRole}
             options={INVITABLE_ROLES.map((entry) => ({
@@ -220,6 +191,7 @@ export function InviteMemberModal({
           <Select
             label="دپارتمان"
             hideLabel={false}
+            className="min-h-11"
             value={department}
             onValueChange={setDepartment}
             options={[
@@ -257,7 +229,7 @@ export function InviteMemberModal({
                 {formatCount(invitations.length)}
               </Badge>
             </div>
-            <ul className="flex flex-col gap-1.5">
+            <ul className="flex flex-col gap-1.5 max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11">
               {invitations.map((invitation) => (
                 <PendingInvitationRow
                   key={invitation.id}

@@ -4,6 +4,7 @@ const ROUTES = {
   projects: '/projects',
   chats: '/chats',
   more: '/more',
+  support: '/more/support',
   account: '/more/account',
   appearance: '/more/account/appearance',
   workspaceSettings: '/more/workspace',
@@ -31,6 +32,7 @@ export function mobileTabFor(pathname: string): string | undefined {
 }
 
 export function mobilePageTitle(pathname: string): string | undefined {
+  if (isRoute(pathname, ROUTES.support)) return 'پشتیبانی';
   if (isRoute(pathname, ROUTES.appearance)) return 'ظاهر شخصی';
   if (isRoute(pathname, ROUTES.account)) return 'حساب من';
   if (isRoute(pathname, ROUTES.workspaceBilling)) return 'خرید بسته';

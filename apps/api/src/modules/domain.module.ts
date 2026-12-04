@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SupportService } from './support/support.service.js';
 import { BroadcastsService } from './broadcasts/broadcasts.service.js';
 import { AuthService } from './auth/auth.service.js';
 import { CsrfGuard, JwtAuthGuard, StepUpGuard } from './auth/guards.js';
@@ -35,6 +36,7 @@ import { ProjectsService } from './work/projects.service.js';
 import { TasksService } from './work/tasks.service.js';
 
 const services = [
+  SupportService,
   BroadcastsService,
   // auth
   TokenService,

@@ -400,7 +400,7 @@ export async function addMember(
     .post(`/api/v1/workspaces/${workspaceId}/invitations`)
     .set(bearer(owner))
     .set('Idempotency-Key', idempotencyKey())
-    .send({ recipients: [{ address: localForm(phone) }], role: inviteRole });
+    .send({ recipients: [{ address: localForm(phone), name: 'همکار نمونه' }], role: inviteRole });
   if (invite.status !== 201) throw new Error(`invite ${invite.status}: ${JSON.stringify(invite.body)}`);
   await t.flushNotifications();
   const link = t.sms.lastTo(phone)?.tokens.link;
@@ -437,7 +437,7 @@ export async function invite(
     .post(`/api/v1/workspaces/${workspaceId}/invitations`)
     .set(bearer(actor))
     .set('Idempotency-Key', idempotencyKey())
-    .send({ recipients: addresses.map((address) => ({ address })), role });
+    .send({ recipients: addresses.map((address) => ({ address, name: 'همکار نمونه' })), role });
   if (response.status !== 201) throw new Error(`invite ${response.status}: ${JSON.stringify(response.body)}`);
   return response.body as CreateInvitationsResult;
 }

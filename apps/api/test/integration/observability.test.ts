@@ -214,7 +214,7 @@ describe('M1 checklist: audit trail and correlation', () => {
         r
           .set(bearer(user))
           .set('Idempotency-Key', idempotencyKey())
-          .send({ recipients: [{ address: 'temp@rahnama.ir' }], role: 'member' }),
+          .send({ recipients: [{ address: 'temp@rahnama.ir', name: 'همکار نمونه' }], role: 'member' }),
     );
     await traced(
       'delete',
@@ -227,7 +227,7 @@ describe('M1 checklist: audit trail and correlation', () => {
       .post(`${ws}/invitations`)
       .set(bearer(user))
       .set('Idempotency-Key', idempotencyKey())
-      .send({ recipients: [{ address: localForm(randomPhone()) }], role: 'member' });
+      .send({ recipients: [{ address: localForm(randomPhone()), name: 'همکار نمونه' }], role: 'member' });
     expect(smsRetry.status).toBe(201);
     const smsRetryId = smsRetry.body.created[0].id as string;
     await t.admin.query(`update invitations set sms_attempts = $2::jsonb where id = $1`, [
@@ -711,6 +711,37 @@ describe('M1 checklist: audit trail and correlation', () => {
         .set('Cookie', operator.cookies)
         .set('X-CSRF-Token', operator.csrf)
         .set('Origin', ORIGIN);
+    const support = '/api/v1/support/tickets';
+    const openedTicket = await traced('post', support, support, (r) =>
+      r.set(bearer(user)).set('Idempotency-Key', idempotencyKey()).send({
+        subject: 'تیکت بررسی ردیابی',
+        category: 'technical',
+        priority: 'normal',
+        message: 'متن تیکت آزمایشی',
+      }),
+    );
+    const ticketId = openedTicket.body.id as string;
+    const staffTicket = '/api/v1/admin/support/tickets';
+    await traced('patch', `${staffTicket}/{id}/status`, `${staffTicket}/${ticketId}/status`, (r) =>
+      siteAuth(r).send({ status: 'reviewing' }),
+    );
+    await traced('post', `${staffTicket}/{id}/replies`, `${staffTicket}/${ticketId}/replies`, (r) =>
+      siteAuth(r).set('Idempotency-Key', idempotencyKey()).send({ message: 'در حال بررسی است.' }),
+    );
+    await traced('post', `${support}/{id}/replies`, `${support}/${ticketId}/replies`, (r) =>
+      r.set(bearer(user)).set('Idempotency-Key', idempotencyKey()).send({ message: 'ممنون.' }),
+    );
+    await traced('post', `${support}/{id}/close`, `${support}/${ticketId}/close`, (r) => r.set(bearer(user)));
+
+    const links = '/api/v1/admin/short-links';
+    const short = await traced('post', links, links, (r) =>
+      siteAuth(r).send({ targetUrl: 'https://example.test/audit' }),
+    );
+    await traced('patch', `${links}/{id}`, `${links}/${short.body.id}`, (r) =>
+      siteAuth(r).send({ isActive: false }),
+    );
+    await traced('delete', `${links}/{id}`, `${links}/${short.body.id}`, siteAuth);
+
     const site = '/api/v1/admin/site';
     const editorial = {
       title: 'صفحه ردیابی',
@@ -892,8 +923,19 @@ describe('M1 checklist: audit trail and correlation', () => {
       `${ws}/members/${user.userId}`,
       (r) => r.set(bearer(newOwner)),
     );
+    await t.redis.del(`${t.env.REDIS_PREFIX}:otp:send:phone:${newOwner.phone}:cooldown`);
+    const deletion = await traced(
+      'post',
+      '/api/v1/workspaces/{workspaceId}/deletion-code',
+      `${ws}/deletion-code`,
+      (r) => r.set(bearer(newOwner)),
+    );
     await traced('delete', '/api/v1/workspaces/{workspaceId}', ws, (r) =>
-      r.set(bearer(newOwner)).send({ confirmName: 'ردیابی' }),
+      r.set(bearer(newOwner)).send({
+        confirmName: 'ردیابی',
+        challengeId: deletion.body.challengeId,
+        code: lastCode(t, newOwner.phone),
+      }),
     );
     await traced('post', '/api/v1/auth/logout', '/api/v1/auth/logout', (r) =>
       r.set(bearer(user)).set('Cookie', user.cookies).set('X-CSRF-Token', user.csrf).set('Origin', ORIGIN),
@@ -977,7 +1019,7 @@ describe('M1 checklist: audit trail and correlation', () => {
       .set('Idempotency-Key', idempotencyKey())
       .set('X-Request-Id', requestId)
       .set('traceparent', `00-${traceId}-${randomBytes(8).toString('hex')}-01`)
-      .send({ recipients: [{ address: localForm(phone) }], role: 'member' });
+      .send({ recipients: [{ address: localForm(phone), name: 'همکار نمونه' }], role: 'member' });
     expect(response.status).toBe(201);
     await t.flushNotifications();
 

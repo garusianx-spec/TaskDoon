@@ -1,0 +1,40 @@
+.marketing-site[data-theme='light'] {
+  color-scheme: light;
+  --logo-ink: rgb(var(--fg-primary));
+}
+
+.marketing-site[data-theme='light'] .marketing-header--pricing {
+  background: rgb(var(--bg-surface) / 0.94);
+  border-color: rgb(var(--border-secondary));
+}
+
+@media (max-width: 600px) {
+  .marketing-header--pricing .marketing-header-inner {
+    display: grid;
+    grid-template-columns: minmax(44px, 1fr) auto;
+    column-gap: 8px;
+  }
+
+  .marketing-header--pricing .marketing-brand {
+    min-inline-size: 44px;
+  }
+
+  .marketing-header--pricing .marketing-brand :is(svg, img) {
+    max-inline-size: 100%;
+    block-size: auto;
+    max-block-size: 28px;
+    object-fit: contain;
+  }
+
+  .marketing-header--pricing .marketing-header-cta {
+    min-inline-size: 44px;
+    max-inline-size: min(calc(100vw - 224px), 12rem);
+    white-space: normal;
+    text-align: center;
+  }
+
+  .marketing-site:has(.marketing-header--pricing) :is(.marketing-billing, .marketing-team-size) button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

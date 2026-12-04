@@ -351,9 +351,9 @@ describe('M1 checklist: authentication', () => {
       const plain = await signIn(t, owner.phone);
       const response = await t
         .http()
-        .delete(`/api/v1/workspaces/${workspace.id}`)
+        .post(`/api/v1/workspaces/${workspace.id}/transfer-ownership`)
         .set(bearer(plain))
-        .send({ confirmName: workspace.name });
+        .send({ userId: owner.userId });
       expect(response.status).toBe(401);
       expect(response.body.code).toBe('STEP_UP_REQUIRED');
     });

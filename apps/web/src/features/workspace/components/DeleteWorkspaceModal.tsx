@@ -1,104 +1,165 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { Workspace } from '@taskin/contracts';
+import { useState } from 'react';
+import type { DeleteWorkspaceBody, OtpChallenge, Workspace } from '@taskin/contracts';
 import { Button, Checkbox, Input, Modal } from '@/components/ui';
 import { WarningIcon } from '@/components/icons';
+import { useNow } from '@/hooks/useNow';
+import { challengeTiming, otpDigits } from '@/features/auth/lib/auth-input';
+import { problemMessage } from '@/lib/api-problem';
+import { formatCount } from '@/lib/format';
 
-export interface DeleteWorkspaceModalProps {
-  readonly workspace: Workspace | null;
+interface DeleteWorkspaceModalProps {
+  readonly workspace: Workspace;
   readonly onClose: () => void;
-  /** `password` is set when `requirePassword` asked for the admin password (step-up). */
-  readonly onConfirm: (password?: string) => void;
-  readonly requirePassword?: boolean;
+  readonly requestCode: () => Promise<OtpChallenge>;
+  readonly onConfirm: (body: DeleteWorkspaceBody) => Promise<void>;
+  readonly demo: boolean;
 }
 
-/**
- * Irreversible workspace deletion. The button stays disabled until the Owner types the
- * workspace's exact name and acknowledges the consequence — two deliberate acts, so it can
- * never happen from a stray click or a reflexive Enter. The overlay does not dismiss it.
- */
 export function DeleteWorkspaceModal({
   workspace,
   onClose,
+  requestCode,
   onConfirm,
-  requirePassword = false,
+  demo,
 }: DeleteWorkspaceModalProps) {
   const [typed, setTyped] = useState('');
   const [acknowledged, setAcknowledged] = useState(false);
-  const [password, setPassword] = useState('');
+  const [challenge, setChallenge] = useState<(ReturnType<typeof challengeTiming> & { id: string }) | null>(
+    null,
+  );
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState<'send' | 'delete' | null>(null);
+  const now = useNow(1000)?.getTime() ?? 0;
+  const remaining = challenge ? Math.max(0, Math.ceil((challenge.resendAt - now) / 1000)) : 0;
+  const expired = challenge !== null && now >= challenge.expiresAt;
+  const matches = typed.trim() === workspace.name;
+  const ready =
+    matches && acknowledged && challenge !== null && !expired && code.length === challenge.codeLength;
 
-  useEffect(() => {
-    setTyped('');
-    setAcknowledged(false);
-    setPassword('');
-  }, [workspace]);
+  async function send() {
+    if (busy || remaining > 0) return;
+    setBusy('send');
+    setError(undefined);
+    try {
+      const next = await requestCode();
+      setChallenge({ id: next.challengeId, ...challengeTiming(next, Date.now()) });
+      setCode('');
+    } catch (failure) {
+      setError(problemMessage(failure, 'ارسال کد ممکن نشد. دوباره تلاش کنید.'));
+    } finally {
+      setBusy(null);
+    }
+  }
 
-  const matches = workspace !== null && typed.trim() === workspace.name;
-  const ready = matches && acknowledged && (!requirePassword || password.length > 0);
-  const confirm = () => {
-    if (!ready) return;
-    if (requirePassword) onConfirm(password);
-    else onConfirm();
-  };
+  async function confirm() {
+    if (busy || !ready || !challenge) return;
+    if (demo && code !== '123456') {
+      setError('کد واردشده درست نیست.');
+      return;
+    }
+    setBusy('delete');
+    setError(undefined);
+    try {
+      await onConfirm({ confirmName: workspace.name, challengeId: challenge.id, code });
+    } catch (failure) {
+      setError(problemMessage(failure, 'حذف فضای کاری ممکن نشد. دوباره تلاش کنید.'));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   return (
     <Modal
-      open={workspace !== null}
-      onClose={onClose}
+      open
+      onClose={() => {
+        if (!busy) onClose();
+      }}
       size="sm"
       dismissOnOverlayClick={false}
       title="حذف دائمی فضای کاری"
-      description={
-        workspace ? `«${workspace.name}» و همه داده‌های آن حذف می‌شود. این کار بازگشت‌پذیر نیست.` : undefined
-      }
+      description={`«${workspace.name}» برای همه اعضا از دسترس خارج می‌شود. این کار بازگشت‌پذیر نیست.`}
       icon={<WarningIcon size={20} />}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" className="min-h-11" onClick={onClose} disabled={busy !== null}>
             انصراف
           </Button>
-          <Button variant="destructive" disabled={!ready} onClick={confirm}>
+          <Button
+            variant="destructive"
+            className="min-h-11"
+            disabled={!ready || busy === 'send'}
+            loading={busy === 'delete'}
+            onClick={() => void confirm()}
+          >
             حذف دائمی
           </Button>
         </>
       }
     >
-      {workspace && (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            confirm();
-          }}
-        >
-          <Input
-            label={`برای تایید، نام فضای کاری («${workspace.name}») را بنویسید`}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            error={typed && !matches ? 'نام واردشده با نام فضای کاری یکسان نیست.' : undefined}
-            data-autofocus
-          />
-          {requirePassword && (
+      <div className="flex flex-col gap-4">
+        <Input
+          label="نام فضای کاری برای تأیید"
+          value={typed}
+          className="min-h-11"
+          onChange={(event) => setTyped(event.target.value)}
+          autoComplete="off"
+          maxLength={40}
+          spellCheck={false}
+          error={typed && !matches ? 'نام واردشده با نام فضای کاری یکسان نیست.' : undefined}
+          data-autofocus
+        />
+        <Checkbox
+          checked={acknowledged}
+          touchTarget
+          onCheckedChange={setAcknowledged}
+          label="می‌دانم همه اعضا دسترسی به داده‌های این فضا را از دست می‌دهند."
+        />
+        <section className="flex flex-col gap-3 border-t border-secondary pt-4" aria-label="تأیید با پیامک">
+          <p aria-live="polite" className="text-body-sm text-fg-secondary">
+            {challenge
+              ? demo
+                ? 'کد نمایشی ۱۲۳۴۵۶ است.'
+                : 'کد به شمارهٔ ثبت‌شدهٔ مالک پیامک شد.'
+              : 'کد تأیید به شمارهٔ ثبت‌شدهٔ مالک پیامک می‌شود.'}
+          </p>
+          {challenge && (
             <Input
-              label="رمز مدیر"
-              type="password"
-              autoComplete="current-password"
+              label="کد یک‌بارمصرف"
+              value={code}
+              className="min-h-11 text-left"
               dir="ltr"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              hint="برای این کار حساس، رمز مدیر دوباره پرسیده می‌شود."
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              onChange={(event) => {
+                setError(undefined);
+                setCode(otpDigits(event.target.value, challenge.codeLength));
+              }}
+              error={error ?? (expired ? 'اعتبار کد تمام شده است. کد تازه بگیرید.' : undefined)}
             />
           )}
-          <Checkbox
-            checked={acknowledged}
-            onCheckedChange={setAcknowledged}
-            label="می‌دانم که وظایف، گفتگوها، یادداشت‌ها و رویدادهای این فضا برای همه اعضا از بین می‌رود."
-          />
-        </form>
-      )}
+          {!challenge && error && (
+            <p role="alert" className="text-caption text-status-blocked">
+              {error}
+            </p>
+          )}
+          <Button
+            variant="secondary"
+            className="min-h-11 self-start"
+            onClick={() => void send()}
+            loading={busy === 'send'}
+            disabled={remaining > 0 || busy === 'delete'}
+          >
+            {challenge
+              ? remaining > 0
+                ? `ارسال مجدد تا ${formatCount(remaining)} ثانیه`
+                : 'ارسال مجدد کد'
+              : 'ارسال کد'}
+          </Button>
+        </section>
+      </div>
     </Modal>
   );
 }

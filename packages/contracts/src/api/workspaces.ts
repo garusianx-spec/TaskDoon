@@ -95,6 +95,8 @@ export interface UpdateWorkspaceBody {
 }
 
 export interface DeleteWorkspaceBody {
+  readonly challengeId: string;
+  readonly code: string;
   /** Must equal the workspace name exactly, as typed in the confirmation dialog. */
   readonly confirmName: string;
 }
@@ -181,8 +183,8 @@ export interface CreateInvitationsBody {
   readonly recipients: readonly {
     readonly address: string;
     readonly channel?: InvitationChannel;
-    /** Optional personalization, never inferred from the address or inviter. */
-    readonly name?: string;
+    /** Display name provided for the invited colleague. */
+    readonly name: string;
   }[];
   readonly role: RoleId;
   readonly departmentId?: string | null;

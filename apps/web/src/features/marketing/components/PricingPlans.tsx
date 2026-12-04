@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { TEAM_PACKAGE_CATALOG, TEAM_PACKAGE_SEATS, type PublishedSiteDocument } from '@taskin/contracts';
+import { workspaceRoutes } from '@/lib/workspace-navigation';
 import { asText, siteLinks } from '@/lib/site-utils';
 import { Arrow, SiteLink } from '@/features/marketing/components/SiteLink';
 import {
@@ -290,7 +291,11 @@ export function PricingPlans({
                 سهمیه ابری: {currentTier.storage}
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="انتخاب تعداد اعضای تیم">
+            <div
+              className="marketing-team-size grid grid-cols-4 gap-1.5"
+              role="group"
+              aria-label="انتخاب تعداد اعضای تیم"
+            >
               {TEAM_TIERS.map((tier, idx) => {
                 const selected = selectedTierIndex === idx;
                 return (
@@ -325,7 +330,7 @@ export function PricingPlans({
           </div>
 
           <SiteLink
-            href={`/more/workspace/billing?seats=${currentTier.users}&cycle=${yearly ? 'yearly' : 'monthly'}`}
+            href={`${workspaceRoutes.workspaceBilling}?seats=${currentTier.users}&cycle=${yearly ? 'yearly' : 'monthly'}`}
             onClick={() => {
               trackSelectProPlan({
                 planId: 'team',
@@ -337,7 +342,7 @@ export function PricingPlans({
             }}
             className="marketing-button marketing-button-primary mb-2 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-brand-solid px-6 font-semibold text-white shadow-md transition-all duration-200 hover:bg-brand-solid-hover hover:shadow-lg"
           >
-            <span>مشاهدهٔ بستهٔ قابل خرید</span>
+            <span>خرید بستهٔ حرفه‌ای</span>
             <Arrow />
           </SiteLink>
           <p className="mb-6 text-sm text-zinc-400">

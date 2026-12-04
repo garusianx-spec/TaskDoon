@@ -1,8 +1,11 @@
 'use client';
 
+import { useState } from 'react';
+import { useResetOnOpen } from '@/hooks/useResetOnOpen';
+import { problemMessage } from '@/lib/api-problem';
 import type { User, Workspace } from '@taskin/contracts';
 import { formatCount } from '@/lib/format';
-import { Badge, Button, Modal } from '@/components/ui';
+import { Badge, Button, Input, Modal } from '@/components/ui';
 import { CrownIcon, GridIcon, LockIcon, TrashIcon } from '@/components/icons';
 import { WorkspaceAvatar } from '@/features/workspace/components/WorkspaceAvatar';
 import { WorkspaceLogoUpload } from '@/features/workspace/components/WorkspaceLogoUpload';
@@ -12,8 +15,7 @@ export interface WorkspaceSettingsModalProps {
   readonly workspace: Workspace;
   readonly owner: User | undefined;
   readonly isOwner: boolean;
-  /** Deleting the last workspace is refused, so the app always has one to open. */
-  readonly isLastWorkspace: boolean;
+  readonly onRename?: (name: string) => Promise<void>;
   readonly onClose: () => void;
   readonly onRequestDelete: () => void;
   readonly onSaveIcon?: (file: File | null) => Promise<void>;
@@ -25,26 +27,53 @@ export function WorkspaceSettingsModal({
   workspace,
   owner,
   isOwner,
-  isLastWorkspace,
+  onRename,
   onClose,
   onRequestDelete,
   onSaveIcon,
 }: WorkspaceSettingsModalProps) {
-  const lockedReason = !isOwner
-    ? `فقط مالک فضای کاری${owner ? ` (${owner.fullName})` : ''} می‌تواند آن را حذف کند.`
-    : isLastWorkspace
-      ? 'این تنها فضای کاری شماست؛ پیش از حذف، فضای کاری دیگری بسازید.'
-      : null;
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(workspace.name);
+  const [error, setError] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  useResetOnOpen(open, () => {
+    setEditing(false);
+    setError(undefined);
+  });
+  const lockedReason = isOwner
+    ? null
+    : `فقط مالک فضای کاری${owner ? ` (${owner.fullName})` : ''} می‌تواند آن را حذف کند.`;
+
+  async function rename() {
+    if (!onRename || saving) return;
+    const next = name.trim();
+    if (!next) {
+      setError('نام فضای کاری را وارد کنید.');
+      return;
+    }
+    setSaving(true);
+    setError(undefined);
+    try {
+      if (next !== workspace.name) await onRename(next);
+      setEditing(false);
+    } catch (reason) {
+      setError(problemMessage(reason, 'ذخیرهٔ نام فضای کاری ممکن نشد.'));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
       size="md"
       title="تنظیمات فضای کاری"
       icon={<GridIcon size={20} />}
       footer={
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" className="min-h-11" onClick={onClose} disabled={saving}>
           بستن
         </Button>
       }
@@ -53,7 +82,64 @@ export function WorkspaceSettingsModal({
         <section className="flex items-center gap-4 rounded-xl border border-secondary bg-sunken p-4">
           <WorkspaceAvatar workspace={workspace} size="lg" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="truncate text-title font-bold text-fg-primary">{workspace.name}</span>
+            {editing ? (
+              <form
+                className="flex flex-col gap-2"
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void rename();
+                }}
+              >
+                <Input
+                  label="نام فضای کاری"
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setError(undefined);
+                  }}
+                  maxLength={40}
+                  required
+                  className="min-h-11"
+                  error={error}
+                  autoFocus
+                  disabled={saving}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" className="min-h-11" loading={saving}>
+                    ذخیره
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="min-h-11"
+                    disabled={saving}
+                    onClick={() => setEditing(false)}
+                  >
+                    انصراف
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 break-words text-title font-bold text-fg-primary">
+                  {workspace.name}
+                </span>
+                {onRename && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="min-h-11"
+                    onClick={() => {
+                      setName(workspace.name);
+                      setError(undefined);
+                      setEditing(true);
+                    }}
+                  >
+                    ویرایش نام
+                  </Button>
+                )}
+              </div>
+            )}
             {workspace.description && (
               <span className="text-caption text-fg-tertiary">{workspace.description}</span>
             )}
@@ -91,7 +177,8 @@ export function WorkspaceSettingsModal({
               variant="destructive"
               size="sm"
               iconStart={<TrashIcon size={16} />}
-              disabled={lockedReason !== null}
+              disabled={lockedReason !== null || saving}
+              className="min-h-11"
               aria-describedby={lockedReason ? 'workspace-delete-locked' : undefined}
               onClick={onRequestDelete}
             >

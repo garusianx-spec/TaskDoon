@@ -89,6 +89,10 @@ describe('invitations', () => {
     expect(sms?.text).toContain(workspace.name);
     const mail = t.mail.find((message) => message.to === email);
     expect(mail?.subject).toContain(workspace.name);
+    expect(mail?.text).toContain('همکار نمونه عزیز،');
+    expect(mail?.text).toContain('مالک فضای کاری');
+    expect(mail?.html).toContain('همکار نمونه عزیز،');
+    expect(mail?.html).toContain('مالک فضای کاری');
     expect(mail?.text).toMatch(/https:\/\/app\.taskin\.test\/invite\/[A-Za-z0-9_-]+/);
   });
 
@@ -158,7 +162,7 @@ describe('invitations', () => {
       .post(`/api/v1/workspaces/${workspace.id}/invitations`)
       .set(bearer(owner))
       .set('Idempotency-Key', idempotencyKey())
-      .send({ recipients: [{ address: localForm(randomPhone()) }], role: 'owner' });
+      .send({ recipients: [{ address: localForm(randomPhone()), name: 'همکار نمونه' }], role: 'owner' });
     expect(asOwner.body.code).toBe('OWNER_IMMUTABLE');
     const manager = await addMember(t, owner, workspace.id, 'manager');
     const managerRole = await t
@@ -166,7 +170,7 @@ describe('invitations', () => {
       .post(`/api/v1/workspaces/${workspace.id}/invitations`)
       .set(bearer(manager))
       .set('Idempotency-Key', idempotencyKey())
-      .send({ recipients: [{ address: localForm(randomPhone()) }], role: 'member' });
+      .send({ recipients: [{ address: localForm(randomPhone()), name: 'همکار نمونه' }], role: 'member' });
     // Managers hold members:view and members:assign, not members:create.
     expect(managerRole.status).toBe(403);
   });

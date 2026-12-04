@@ -95,6 +95,21 @@ export function NavRail() {
       </ul>
 
       <div className="flex flex-col items-center gap-1">
+        <Tooltip content="پشتیبانی" placement="start">
+          <Link
+            href={workspaceRoutes.support}
+            aria-current={isRoute(pathname, workspaceRoutes.support) ? 'page' : undefined}
+            className={cn(
+              'flex size-11 items-center justify-center rounded-xl transition-colors',
+              isRoute(pathname, workspaceRoutes.support)
+                ? 'bg-brand-subtle text-fg-brand'
+                : 'text-fg-tertiary hover:bg-hover hover:text-fg-primary',
+            )}
+          >
+            <MessagesIcon size={22} />
+            <span className="sr-only">پشتیبانی</span>
+          </Link>
+        </Tooltip>
         <ThemeToggle />
 
         <Tooltip content="نقش‌ها و تنظیمات" placement="start">

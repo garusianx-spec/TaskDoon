@@ -175,9 +175,10 @@ try {
       }),
     );
     check(
-      rows.map(({ label }) => label).join('|') === 'تقویم|یادداشت‌ها|اعضا|حساب من|تنظیمات فضای کاری' &&
+      rows.map(({ label }) => label).join('|') ===
+        'تقویم|یادداشت‌ها|اعضا|حساب من|تنظیمات فضای کاری|پشتیبانی' &&
         rows.every(({ height, bottom }) => height >= 44 && bottom <= navTop),
-      at('all five full-row touch targets fit above the bottom bar'),
+      at('all six full-row touch targets, including support, fit above the bottom bar'),
     );
     await capture(page, 'more', width);
     const calendar = more.getByRole('link', { name: 'تقویم', exact: true });
@@ -209,7 +210,7 @@ try {
     await main(page).getByRole('button', { name: 'دعوت همکار', exact: true }).click();
     const invite = page.getByRole('dialog', { name: 'دعوت همکار' });
     check(
-      await visible(invite.getByLabel('ایمیل یا شماره موبایل همکاران')),
+      await visible(invite.getByLabel('ایمیل یا شماره موبایل')),
       at('Members opens the existing invite form'),
     );
     await page.keyboard.press('Escape');
@@ -239,6 +240,47 @@ try {
         () => document.documentElement.scrollWidth === document.documentElement.clientWidth,
       ),
       at('workspace settings have no page-level horizontal overflow'),
+    );
+    const workspaceTheme = main(page).getByRole('radiogroup', { name: 'حالت نمایش' });
+    const themeTargets = await workspaceTheme.getByRole('radio').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { width, height } = button.getBoundingClientRect();
+        return width >= 44 && height >= 44;
+      }),
+    );
+    check(
+      themeTargets.length === 3 &&
+        themeTargets.every(Boolean) &&
+        (await workspaceTheme
+          .getByRole('radio', { name: 'تیره', exact: true })
+          .getAttribute('aria-checked')) === 'true',
+      at('workspace theme buttons have 44×44 targets and reflect the personal setting'),
+    );
+    await capture(page, 'workspace-theme-dark', width);
+    const light = workspaceTheme.getByRole('radio', { name: 'روشن', exact: true });
+    await light.click();
+    check(
+      await eventually(
+        async () =>
+          (await page.locator('html').getAttribute('data-theme')) === 'light' &&
+          (await light.getAttribute('aria-checked')) === 'true',
+      ),
+      at('the workspace theme control switches the mobile dashboard to light'),
+    );
+    await capture(page, 'workspace-theme-light', width);
+    await page.reload();
+    check(
+      await eventually(
+        async () =>
+          (await page.locator('html').getAttribute('data-theme')) === 'light' &&
+          (await light.getAttribute('aria-checked')) === 'true',
+      ),
+      at('the dashboard remembers the theme after reload'),
+    );
+    await workspaceTheme.getByRole('radio', { name: 'تیره', exact: true }).click();
+    check(
+      await eventually(async () => (await page.locator('html').getAttribute('data-theme')) === 'dark'),
+      at('the workspace theme control can switch back to dark'),
     );
     if (width === 360) {
       await open(page, 'بیشتر', '/more');
@@ -277,6 +319,13 @@ try {
 
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   watchConsole(desktop);
+  await desktop.goto(`${base}/more/workspace`, { waitUntil: 'networkidle' });
+  check(
+    !(await main(desktop).getByRole('radiogroup', { name: 'حالت نمایش' }).isVisible()) &&
+      (await visible(desktop.getByRole('button', { name: 'پوسته و رنگ سازمان' }))),
+    'desktop keeps the theme control in its navigation rail',
+  );
+  await capture(desktop, 'workspace-theme-desktop', 1440);
   await desktop.goto(`${base}/tasks`, { waitUntil: 'networkidle' });
   const rail = desktop.getByRole('navigation', { name: 'ناوبری اصلی' });
   check(

@@ -12,7 +12,8 @@ function writeOptions() {
   return {};
 }
 export const adminWrites = {
-  post: <T>(path: string, body?: unknown) => http.post<T>(path, body, writeOptions()),
+  post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
+    http.post<T>(path, body, { ...writeOptions(), ...(idempotencyKey ? { idempotencyKey } : {}) }),
   put: <T>(path: string, body?: unknown) => http.put<T>(path, body, writeOptions()),
   patch: <T>(path: string, body?: unknown) => http.patch<T>(path, body, writeOptions()),
   delete: <T>(path: string) => http.delete<T>(path, undefined, writeOptions()),

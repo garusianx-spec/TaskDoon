@@ -28,6 +28,7 @@ import { ApiError } from '../../platform/http/api-error.js';
 import type { AuthPrincipal, MembershipContext } from '../../platform/http/request.js';
 import { OutboxWriter } from '../../platform/outbox/outbox-writer.js';
 import { smsDeliveryView, type InvitationSmsAttempt } from '../../platform/sms/invitation-sms-state.js';
+import { SMS_IR_INVITE_PARAMETER_LIMIT } from '../../platform/sms/sms.js';
 import { toIranMobileE164 } from '../auth/otp.service.js';
 import { AbilityFactory } from '../rbac/ability.js';
 import { MembershipService } from '../rbac/membership.service.js';
@@ -36,13 +37,15 @@ import { DEPARTED_MEMBER_DAYS } from './members.service.js';
 type InvitationRow = typeof invitations.$inferSelect;
 
 const DEFAULT_SMS_RECIPIENT_NAME = 'همکار';
+// 18 random bytes produce 24 base64url characters (144 bits of entropy).
+const SMS_INVITE_TOKEN_BYTES = 18;
 
 interface Candidate {
   readonly raw: string;
   readonly channel: InvitationChannel;
   /** E.164 for SMS, lower-cased for email. */
   readonly address: string;
-  readonly name?: string;
+  readonly name: string;
 }
 
 /**
@@ -73,7 +76,7 @@ export class InvitationsService {
       const candidate = this.classify(recipient.address, recipient.channel);
       if (!candidate) rejected.push({ address: recipient.address, reason: 'invalid_address' });
       else if (!candidates.some((c) => c.channel === candidate.channel && c.address === candidate.address))
-        candidates.push({ ...candidate, ...(recipient.name?.trim() ? { name: recipient.name.trim() } : {}) });
+        candidates.push({ ...candidate, name: recipient.name });
     }
 
     return this.uow.run({ workspaceId: actor.workspaceId, userId: actor.userId }, async (unit) => {
@@ -138,19 +141,17 @@ export class InvitationsService {
         } else accepted.push(candidate);
       }
 
-      const inviter = accepted.some((candidate) => candidate.channel === 'sms')
-        ? await this.inviterDisplayName(tx, actor.userId)
-        : '';
+      const inviter = accepted.length > 0 ? await this.inviterDisplayName(tx, actor.userId) : '';
       const created: InvitationView[] = [];
       for (const candidate of accepted) {
-        const token = randomToken(32);
+        const token = randomToken(candidate.channel === 'sms' ? SMS_INVITE_TOKEN_BYTES : 32);
         const link = this.box.seal(new URL(`/invite/${token}`, this.config.env.PUBLIC_WEB_ORIGIN).toString());
         const smsAttempts: InvitationSmsAttempt[] = [
           {
             number: 1,
             status: 'queued',
             queuedAt: new Date().toISOString(),
-            ...(candidate.name ? { recipientName: candidate.name } : {}),
+            recipientName: candidate.name,
           },
         ];
         const [row] = await tx
@@ -188,7 +189,7 @@ export class InvitationsService {
                   to: candidate.address,
                   template: 'invite',
                   tokens: {
-                    name: candidate.name ?? DEFAULT_SMS_RECIPIENT_NAME,
+                    name: candidate.name,
                     inviter,
                     workspace: workspace.name,
                     link: this.box.seal(token),
@@ -205,7 +206,13 @@ export class InvitationsService {
                 payload: {
                   to: candidate.address,
                   template: 'invite',
-                  params: { workspace: workspace.name, link, message: row.message },
+                  params: {
+                    name: candidate.name,
+                    inviter,
+                    workspace: workspace.name,
+                    link,
+                    message: row.message,
+                  },
                   sealed: ['link'],
                 },
               },
@@ -277,7 +284,14 @@ export class InvitationsService {
         .from(workspaces)
         .where(eq(workspaces.id, actor.workspaceId));
       if (!workspace) throw ApiError.notFound('The workspace');
-      const token = new URL(this.box.open(invitation.smsLinkSealed)).pathname.split('/').at(-1)!;
+      const link = new URL(this.box.open(invitation.smsLinkSealed));
+      const previousToken = link.pathname.split('/').at(-1)!;
+      // A retry after a confirmed failure can replace an old token that exceeds SMS.ir's limit.
+      const rotateToken =
+        previousToken.length > SMS_IR_INVITE_PARAMETER_LIMIT &&
+        this.config.env.SMS_PROVIDERS.includes('smsir');
+      const token = rotateToken ? randomToken(SMS_INVITE_TOKEN_BYTES) : previousToken;
+      if (rotateToken) link.pathname = `/invite/${token}`;
       const attempt = delivery.attemptCount + 1;
       const name = invitation.smsAttempts?.[0]?.recipientName?.trim() || DEFAULT_SMS_RECIPIENT_NAME;
       const inviter = await this.inviterDisplayName(tx, invitation.invitedBy);
@@ -287,7 +301,10 @@ export class InvitationsService {
       ];
       const [updated] = await tx
         .update(invitations)
-        .set({ smsAttempts: attempts })
+        .set({
+          smsAttempts: attempts,
+          ...(rotateToken ? { tokenHash: sha256(token), smsLinkSealed: this.box.seal(link.href) } : {}),
+        })
         .where(eq(invitations.id, invitationId))
         .returning();
       if (!updated) throw ApiError.notFound('The invitation');
@@ -373,7 +390,7 @@ export class InvitationsService {
           and(eq(roles.workspaceId, invitations.workspaceId), eq(roles.id, invitations.roleId)),
         )
         .innerJoin(workspaces, eq(workspaces.id, invitations.workspaceId))
-        .where(eq(invitations.id, location.invitation_id))
+        .where(and(eq(invitations.id, location.invitation_id), eq(invitations.tokenHash, tokenHash)))
         .for('update', { of: invitations });
       if (!row || row.invitation.status !== 'pending' || row.expired || row.deleted)
         throw new ApiError('INVITATION_INVALID');
@@ -478,7 +495,7 @@ export class InvitationsService {
     return user?.fullName.trim() || 'تسک‌دون';
   }
 
-  private classify(raw: string, channel: InvitationChannel | undefined): Candidate | null {
+  private classify(raw: string, channel: InvitationChannel | undefined): Omit<Candidate, 'name'> | null {
     const parsed = parseRecipient(raw);
     if (!parsed.ok) return null;
     if (channel && parsed.recipient.channel !== channel) return null;

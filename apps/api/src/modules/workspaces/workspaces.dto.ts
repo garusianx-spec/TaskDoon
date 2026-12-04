@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
+import { OtpConfirmDto } from '../auth/auth.dto.js';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -113,7 +114,8 @@ export class CreateWorkspaceDto implements CreateWorkspaceBody {
 
 export class UpdateWorkspaceDto implements UpdateWorkspaceBody {
   @ApiPropertyOptional({ minLength: 1, maxLength: 40 })
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @Length(1, 40)
   readonly name?: string;
@@ -136,7 +138,7 @@ export class UpdateWorkspaceDto implements UpdateWorkspaceBody {
   readonly settings?: WorkspaceSettingsPatchDto;
 }
 
-export class DeleteWorkspaceDto implements DeleteWorkspaceBody {
+export class DeleteWorkspaceDto extends OtpConfirmDto implements DeleteWorkspaceBody {
   @ApiProperty({ description: 'The exact workspace name' })
   @IsString()
   @Length(1, 40)
@@ -278,15 +280,12 @@ export class DepartmentViewDto implements DepartmentView {
 export class RecipientDto {
   @ApiProperty({ example: '0912 111 2233' }) @IsString() @Length(3, 254) readonly address!: string;
   @ApiPropertyOptional({ enum: CHANNELS }) @IsOptional() @IsIn(CHANNELS) readonly channel?: InvitationChannel;
-  @ApiPropertyOptional({ maxLength: 120, description: 'Explicit invitee name for SMS personalization' })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || undefined : value,
-  )
-  @IsOptional()
+  @ApiProperty({ minLength: 1, maxLength: 120, description: 'Display name of the invited colleague' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
-  @MaxLength(120)
+  @Length(1, 120)
   @Matches(/^[^\u0000-\u001f\u007f]+$/)
-  readonly name?: string;
+  readonly name!: string;
 }
 
 export class CreateInvitationsDto implements CreateInvitationsBody {

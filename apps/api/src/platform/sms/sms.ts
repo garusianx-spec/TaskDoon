@@ -145,6 +145,15 @@ export class KavenegarProvider implements SmsProvider {
   }
 }
 
+export const SMS_IR_INVITE_PARAMETER_LIMIT = 25;
+export const SMS_IR_INVITE_LINK_TOO_LONG = 'invitation token exceeds SMS.ir parameter limit';
+
+function limitInvitationLabel(value: string): string {
+  // Count UTF-16 units conservatively without splitting a surrogate pair.
+  const prefix = value.slice(0, SMS_IR_INVITE_PARAMETER_LIMIT).replace(/[\uD800-\uDBFF]$/, '');
+  return prefix.trimEnd();
+}
+
 /** SMS.ir "send/verify": numbered template ids, named parameters. */
 export class SmsIrProvider implements SmsProvider {
   readonly name = 'smsir';
@@ -158,6 +167,9 @@ export class SmsIrProvider implements SmsProvider {
   async send(message: SmsMessage): Promise<string | null> {
     const templateId = this.templates[message.template];
     if (templateId === undefined) throw new Error(`smsir has no template for ${message.template}`);
+    const invite = message.template === 'invite';
+    if (invite && (message.tokens.link?.length ?? 0) > SMS_IR_INVITE_PARAMETER_LIMIT)
+      throw new Error(SMS_IR_INVITE_LINK_TOO_LONG);
     const payload = (await postJson(
       `${this.baseUrl}/v1/send/verify`,
       {
@@ -165,7 +177,7 @@ export class SmsIrProvider implements SmsProvider {
         templateId,
         parameters: Object.entries(message.tokens).map(([name, value]) => ({
           name: name.toUpperCase(),
-          value,
+          value: invite && name !== 'link' ? limitInvitationLabel(value) : value,
         })),
       },
       { 'x-api-key': this.apiKey },

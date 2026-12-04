@@ -50,6 +50,7 @@ describe('interactive pricing team size and billing tiers', () => {
 
   it('prefills workspace checkout from the pricing selection', () => {
     const html = renderToStaticMarkup(createElement(PricingPlans, { documents: [] }));
+    expect(html).toContain('خرید بستهٔ حرفه‌ای');
     expect(html).toContain('href="/more/workspace/billing?seats=10&amp;cycle=monthly"');
     expect(html).toContain('بسته و مبلغ قابل پرداخت در مرحلهٔ خرید نمایش داده می‌شود.');
     expect(html).not.toContain('plan=pro');

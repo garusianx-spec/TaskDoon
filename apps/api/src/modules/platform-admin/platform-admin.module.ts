@@ -1,3 +1,4 @@
+import { AdminSupportController } from '../support/support.controller.js';
 import { AdminRolesController } from './admin-roles.controller.js';
 import { AdminRolesService } from './admin-roles.service.js';
 import { PlatformRoleGuard } from './admin-roles.guard.js';
@@ -32,6 +33,7 @@ import { ShortLinksService } from './short-links.service.js';
 @Module({
   imports: [DomainModule],
   controllers: [
+    AdminSupportController,
     AdminShortLinksController,
     PublicShortLinksController,
     AdminRolesController,

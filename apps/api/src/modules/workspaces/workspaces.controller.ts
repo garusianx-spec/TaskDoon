@@ -12,6 +12,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -28,10 +29,13 @@ import type {
   InvitationView,
   MemberView,
   MyPermissions,
+  OtpChallenge,
   RoleView,
   UploadTicket,
   WorkspaceView,
 } from '@taskin/contracts';
+import type { Request } from 'express';
+import { OtpChallengeDto } from '../auth/auth.dto.js';
 import { AppConfig } from '../../config/app-config.js';
 import { ApiError } from '../../platform/http/api-error.js';
 import { Idempotent } from '../../platform/http/idempotency.js';
@@ -143,13 +147,34 @@ export class WorkspaceController {
     return this.workspaces.update(member, body);
   }
 
+  @Post('deletion-code')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send a workspace deletion code to the owner’s registered mobile' })
+  @ApiOkResponse({ type: OtpChallengeDto })
+  requestDeletionCode(
+    @CurrentMember() member: MembershipContext,
+    @CurrentAuth() principal: AuthPrincipal,
+    @Req() request: Request,
+  ): Promise<OtpChallenge> {
+    return this.workspaces.requestDeletionCode(member, principal, {
+      ip: request.ip,
+      userAgent: request.headers['user-agent'],
+    });
+  }
+
   @Delete()
-  @RequireStepUp()
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete the workspace (owner, step-up, exact name)' })
+  @ApiOperation({
+    summary: 'Delete the workspace (owner, SMS code bound to this session and workspace, exact name)',
+  })
   @ApiNoContentResponse()
-  remove(@CurrentMember() member: MembershipContext, @Body() body: DeleteWorkspaceDto): Promise<void> {
-    return this.workspaces.remove(member, body.confirmName);
+  remove(
+    @CurrentMember() member: MembershipContext,
+    @CurrentAuth() principal: AuthPrincipal,
+    @Body() body: DeleteWorkspaceDto,
+    @Req() request: Request,
+  ): Promise<void> {
+    return this.workspaces.remove(member, principal, body, request.ip);
   }
 
   @Post('transfer-ownership')

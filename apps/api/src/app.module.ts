@@ -14,6 +14,7 @@ import { BillingService } from './modules/billing/billing.service.js';
 import { BroadcastsController } from './modules/broadcasts/broadcasts.controller.js';
 import { ChatController } from './modules/chat/chat.controller.js';
 import { SchedulingController } from './modules/chat/scheduling.controller.js';
+import { SupportController } from './modules/support/support.controller.js';
 import { DomainModule } from './modules/domain.module.js';
 import { SiteModule } from './modules/site/site.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
@@ -86,6 +87,7 @@ class HttpApiModule {
       ],
       controllers: [
         BillingController,
+        SupportController,
         BroadcastsController,
         AuthController,
         MeController,

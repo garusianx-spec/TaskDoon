@@ -1227,14 +1227,12 @@ export class LiveStore {
           (invitation) => !prev.invitations.some((entry) => entry.id === invitation.id),
         );
         if (created.length === 0) return;
+        const addresses = new Set(created.map((invitation) => invitation.address));
+        const recipients = action.draft.recipients.filter((recipient) => addresses.has(recipient.address));
         this.run(
           async () => {
             const result = await api.workspaces.invite(this.workspaceId, {
-              recipients: created.map(({ address, channel, name }) => ({
-                address,
-                channel,
-                ...(name ? { name } : {}),
-              })),
+              recipients,
               role: action.draft.role,
               departmentId: action.draft.department || null,
               message: action.draft.message,
@@ -1306,19 +1304,6 @@ export class LiveStore {
           () => this.load(prev.activeWorkspaceId),
         );
         return;
-      case 'delete-workspace': {
-        const workspace = prev.workspaces.find((entry) => entry.id === action.workspaceId);
-        if (!workspace || next.workspaces.length === prev.workspaces.length) return;
-        this.run(
-          async () => {
-            if (action.password) await session.stepUp(action.password);
-            await api.workspaces.remove(workspace.id, workspace.name);
-            await this.load();
-          },
-          () => this.load(prev.activeWorkspaceId),
-        );
-        return;
-      }
       case 'sign-out':
         void this.signOut();
         return;
@@ -2497,6 +2482,28 @@ export class LiveStore {
           .map((project) => projectFromView(project, departmentName)),
       },
     });
+  }
+
+  async renameWorkspace(workspaceId: string, name: string): Promise<void> {
+    const userId = this.status.user?.id;
+    const saved = await api.workspaces.update(workspaceId, { name });
+    if (userId && this.status.user?.id === userId)
+      this.apply({
+        type: 'sync/merge',
+        patch: {
+          workspaces: this.getState().workspaces.map((workspace) =>
+            workspace.id === workspaceId ? workspaceFromView(saved) : workspace,
+          ),
+        },
+      });
+  }
+
+  async deleteWorkspace(
+    workspaceId: string,
+    body: Parameters<typeof api.workspaces.remove>[1],
+  ): Promise<void> {
+    await api.workspaces.remove(workspaceId, body);
+    await this.load();
   }
 
   async saveWorkspaceIcon(workspaceId: string, file: File | null): Promise<void> {

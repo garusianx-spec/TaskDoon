@@ -64,6 +64,7 @@ export class OtpService {
     rawPhone: string,
     client: { ip?: string; userAgent?: string },
     purpose: OtpPurpose = 'login',
+    binding?: string,
   ): Promise<OtpChallenge> {
     const phone = toIranMobileE164(rawPhone);
     if (!phone) throw ApiError.validation([{ field: 'phone', message: 'not an Iranian mobile number' }]);
@@ -92,7 +93,7 @@ export class OtpService {
         id: challengeId,
         phone,
         purpose,
-        codeHash: this.hash(challengeId, code),
+        codeHash: this.hash(challengeId, code, binding),
         provider: receipt.provider,
         providerMessageId: receipt.messageId,
         ip: client.ip ?? null,
@@ -139,6 +140,7 @@ export class OtpService {
     code: string,
     ip: string | undefined,
     purpose: OtpPurpose = 'login',
+    binding?: string,
   ): Promise<VerifiedPhone> {
     await this.hit(this.redis.key('otp', 'verify', 'ip', ip ?? 'unknown'), 3600, VERIFIES_PER_IP_PER_HOUR);
 
@@ -156,7 +158,7 @@ export class OtpService {
       const { row } = challenge;
       if (row.consumedAt || challenge.expired) return { kind: 'expired' as const };
       if (row.attempts >= MAX_ATTEMPTS) return { kind: 'locked' as const };
-      if (!safeEqual(this.hash(row.id, code), row.codeHash)) {
+      if (!safeEqual(this.hash(row.id, code, binding), row.codeHash)) {
         const attempts = row.attempts + 1;
         await tx.update(otpChallenges).set({ attempts }).where(eq(otpChallenges.id, row.id));
         return attempts >= MAX_ATTEMPTS
@@ -191,8 +193,9 @@ export class OtpService {
     }
   }
 
-  private hash(challengeId: string, code: string): Buffer {
-    return hmacSha256(this.config.env.OTP_PEPPER, `${challengeId}:${code}`);
+  private hash(challengeId: string, code: string, binding?: string): Buffer {
+    const value = binding === undefined ? `${challengeId}:${code}` : `${challengeId}:${code}:${binding}`;
+    return hmacSha256(this.config.env.OTP_PEPPER, value);
   }
 
   private cooldownKey(phone: string): string {

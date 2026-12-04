@@ -11,6 +11,7 @@ import {
   type TeamPackageCycle,
   type TeamPackageOffersView,
   type TeamPackageSeats,
+  type Workspace,
 } from '@taskin/contracts';
 import { AppShell } from '@/components/layout/AppShell';
 import { SectionBackLink } from '@/components/layout/NavigationList';
@@ -50,11 +51,7 @@ export function WorkspaceBillingScreen({
   const { activeWorkspace, currentUser, state } = useWorkspace();
   const live = useLive();
   const owned = state.workspaces.filter((workspace) => workspace.ownerId === currentUser.id);
-  const preferred = owned.find((workspace) => workspace.id === (workspaceId ?? activeWorkspace.id));
-  const [selectedId, setSelectedId] = useState('');
-  const selected = owned.find((workspace) => workspace.id === selectedId) ?? preferred ?? owned[0];
   const returnedWorkspace = owned.find((workspace) => workspace.id === workspaceId);
-  const [starting, setStarting] = useState(false);
   const returning = transactionId !== undefined;
   const title = returning ? 'نتیجه پرداخت' : 'خرید بسته';
 
@@ -81,26 +78,14 @@ export function WorkspaceBillingScreen({
                 این پرداخت برای حساب شما در دسترس نیست.
               </p>
             )
-          ) : selected ? (
-            <>
-              <Select
-                label="فضای کاری"
-                hideLabel={false}
-                value={selected.id}
-                options={owned.map((workspace) => ({ value: workspace.id, label: workspace.name }))}
-                onValueChange={setSelectedId}
-                disabled={starting}
-              />
-              <PurchaseOffer
-                key={`${selected.id}:${initialSeats}:${initialCycle}`}
-                workspaceId={selected.id}
-                initialSeats={initialSeats}
-                initialCycle={initialCycle}
-                onStarting={setStarting}
-              />
-            </>
           ) : (
-            <p className={panel}>فقط مالک فضای کاری می‌تواند بسته بخرد.</p>
+            <PurchaseWorkspace
+              key={`${initialSeats}:${initialCycle}`}
+              candidates={owned.filter((workspace) => !workspace.suspended)}
+              preferredId={workspaceId ?? activeWorkspace.id}
+              initialSeats={initialSeats}
+              initialCycle={initialCycle}
+            />
           )}
         </div>
       </div>
@@ -108,20 +93,155 @@ export function WorkspaceBillingScreen({
   );
 }
 
-function PurchaseOffer({
-  workspaceId,
+type WorkspaceOffers = ReadonlyMap<string, TeamPackageOffersView>;
+
+function PurchaseWorkspace({
+  candidates,
+  preferredId,
   initialSeats,
   initialCycle,
+}: {
+  readonly candidates: readonly Workspace[];
+  readonly preferredId: string;
+  readonly initialSeats: TeamPackageSeats;
+  readonly initialCycle: TeamPackageCycle;
+}) {
+  const candidateIds = candidates
+    .map(({ id }) => id)
+    .sort()
+    .join(',');
+  const [lookup, setLookup] = useState<{ ids: string; offers: WorkspaceOffers | null }>();
+  const [reload, setReload] = useState(0);
+  const [selectedId, setSelectedId] = useState('');
+  const [seats, setSeats] = useState(initialSeats);
+  const [cycle, setCycle] = useState(initialCycle);
+  const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    if (!candidateIds) return;
+    const controller = new AbortController();
+    const requests = candidateIds.split(',').map(async (id) => {
+      try {
+        const catalog = await http.get<TeamPackageOffersView>(`${workspacePath(id)}/billing/offers`, {
+          signal: controller.signal,
+        });
+        return [id, catalog] as const;
+      } catch (error) {
+        if (
+          isProblem(error, 'CONFLICT') ||
+          isProblem(error, 'WORKSPACE_SUSPENDED') ||
+          isProblem(error, 'FORBIDDEN') ||
+          isProblem(error, 'NOT_FOUND')
+        )
+          return null;
+        throw error;
+      }
+    });
+    void Promise.all(requests).then(
+      (results) => {
+        if (!controller.signal.aborted) {
+          setLookup({ ids: candidateIds, offers: new Map(results.filter((entry) => entry !== null)) });
+        }
+      },
+      () => {
+        if (!controller.signal.aborted) setLookup({ ids: candidateIds, offers: null });
+      },
+    );
+    return () => controller.abort();
+  }, [candidateIds, reload]);
+
+  if (!candidateIds) {
+    return <p className={panel}>فقط مالک فضای کاری فعال می‌تواند بسته بخرد.</p>;
+  }
+  if (lookup?.ids !== candidateIds) {
+    return (
+      <p role="status" className={panel}>
+        در حال بررسی بسته‌های قابل خرید…
+      </p>
+    );
+  }
+  if (!lookup.offers) {
+    return (
+      <div className={panel}>
+        <p role="alert" className="text-body-sm text-fg-secondary">
+          دریافت بسته‌های قابل خرید انجام نشد.
+        </p>
+        <Button
+          size="lg"
+          variant="secondary"
+          onClick={() => {
+            setLookup(undefined);
+            setReload((count) => count + 1);
+          }}
+        >
+          بررسی دوباره
+        </Button>
+      </div>
+    );
+  }
+
+  const offers = lookup.offers;
+  const eligible = candidates.filter(({ id }) => offers.has(id));
+  const selected =
+    eligible.find(({ id }) => id === selectedId) ??
+    eligible.find(({ id }) => id === preferredId) ??
+    eligible[0];
+  const catalog = selected && lookup.offers.get(selected.id);
+  if (!selected || !catalog) {
+    return <p className={panel}>هیچ‌یک از فضاهای کاری شما امکان خرید این بسته را ندارد.</p>;
+  }
+
+  return (
+    <>
+      {eligible.length === 1 ? (
+        <dl className={panel}>
+          <div className="flex flex-wrap justify-between gap-2 text-body-sm">
+            <dt className="text-fg-secondary">فضای کاری</dt>
+            <dd className="break-all font-semibold text-fg-primary">{selected.name}</dd>
+          </div>
+        </dl>
+      ) : (
+        <Select
+          label="فضای کاری"
+          hideLabel={false}
+          value={selected.id}
+          options={eligible.map(({ id, name }) => ({ value: id, label: name }))}
+          onValueChange={setSelectedId}
+          disabled={starting}
+        />
+      )}
+      <PurchaseOffer
+        key={selected.id}
+        workspaceId={selected.id}
+        initialCatalog={catalog}
+        seats={seats}
+        cycle={cycle}
+        onSeatsChange={setSeats}
+        onCycleChange={setCycle}
+        onStarting={setStarting}
+      />
+    </>
+  );
+}
+
+function PurchaseOffer({
+  workspaceId,
+  initialCatalog,
+  seats,
+  cycle,
+  onSeatsChange,
+  onCycleChange,
   onStarting,
 }: {
   readonly workspaceId: string;
-  readonly initialSeats: TeamPackageSeats;
-  readonly initialCycle: TeamPackageCycle;
+  readonly initialCatalog: TeamPackageOffersView;
+  readonly seats: TeamPackageSeats;
+  readonly cycle: TeamPackageCycle;
+  readonly onSeatsChange: (seats: TeamPackageSeats) => void;
+  readonly onCycleChange: (cycle: TeamPackageCycle) => void;
   readonly onStarting: (starting: boolean) => void;
 }) {
-  const [catalog, setCatalog] = useState<TeamPackageOffersView>();
-  const [seats, setSeats] = useState(initialSeats);
-  const [cycle, setCycle] = useState(initialCycle);
+  const [catalog, setCatalog] = useState<TeamPackageOffersView | undefined>(initialCatalog);
   const offer = catalog?.offers.find((item) => item.seats === seats && item.cycle === cycle);
   const latestTerm = catalog?.terms.at(-1);
   const [loadError, setLoadError] = useState('');
@@ -133,6 +253,7 @@ function PurchaseOffer({
   const path = `${workspacePath(workspaceId)}/billing`;
 
   useEffect(() => {
+    if (!reload) return;
     const controller = new AbortController();
     void http.get<TeamPackageOffersView>(`${path}/offers`, { signal: controller.signal }).then(
       (value) => {
@@ -158,8 +279,8 @@ function PurchaseOffer({
   }
 
   function changeSelection(selection: { seats?: TeamPackageSeats; cycle?: TeamPackageCycle }) {
-    if (selection.seats !== undefined) setSeats(selection.seats);
-    if (selection.cycle !== undefined) setCycle(selection.cycle);
+    if (selection.seats !== undefined) onSeatsChange(selection.seats);
+    if (selection.cycle !== undefined) onCycleChange(selection.cycle);
     attempt.current = null;
     setCheckoutError('');
   }
@@ -204,7 +325,8 @@ function PurchaseOffer({
   }
 
   return (
-    <section aria-label="بستهٔ قابل خرید" className={panel}>
+    <section aria-label="خلاصهٔ سفارش" className={panel}>
+      <h2 className="text-title-sm font-bold text-fg-primary">خلاصهٔ سفارش</h2>
       {checkoutError && (
         <p role="alert" className="text-body-sm text-status-blocked">
           {checkoutError}
@@ -270,7 +392,7 @@ function PurchaseOffer({
             </p>
           )}
           <Button size="lg" className="w-full sm:w-auto" loading={loading} onClick={() => void checkout()}>
-            {offer.sandbox ? 'رفتن به درگاه آزمایشی زیبال' : 'پرداخت در درگاه زیبال'}
+            پرداخت
           </Button>
         </>
       ) : (

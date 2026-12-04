@@ -440,6 +440,26 @@ subtasks.task_id uuid not null
 subtasks.title text not null
 subtasks.updated_at timestamp with time zone not null default now()
 subtasks.workspace_id uuid not null
+support_attachments.data bytea not null
+support_attachments.filename character varying(180) not null
+support_attachments.media_type text not null
+support_attachments.size integer not null
+support_attachments.ticket_id uuid not null
+support_messages.author text not null
+support_messages.author_id uuid
+support_messages.created_at timestamp with time zone not null default now()
+support_messages.id uuid not null default app.uuidv7()
+support_messages.message text not null
+support_messages.ticket_id uuid not null
+support_tickets.category text not null
+support_tickets.created_at timestamp with time zone not null default now()
+support_tickets.id uuid not null default app.uuidv7()
+support_tickets.number integer not null identity
+support_tickets.priority text not null
+support_tickets.requester_id uuid not null
+support_tickets.status text not null default 'open'::text
+support_tickets.subject character varying(140) not null
+support_tickets.updated_at timestamp with time zone not null default now()
 system_broadcasts.archived_at timestamp with time zone
 system_broadcasts.created_at timestamp with time zone not null default now()
 system_broadcasts.created_by uuid not null
@@ -1111,6 +1131,39 @@ subtasks subtasks_updated_at_not_null: NOT NULL updated_at
 subtasks subtasks_workspace_id_not_null: NOT NULL workspace_id
 subtasks subtasks_workspace_id_workspaces_id_fk: FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
 subtasks subtasks_ws_id_uq: UNIQUE (workspace_id, id)
+support_attachments support_attachment_size_check: CHECK ((((size >= 1) AND (size <= 524288)) AND (size = octet_length(data))))
+support_attachments support_attachments_data_not_null: NOT NULL data
+support_attachments support_attachments_filename_not_null: NOT NULL filename
+support_attachments support_attachments_media_type_not_null: NOT NULL media_type
+support_attachments support_attachments_pkey: PRIMARY KEY (ticket_id)
+support_attachments support_attachments_size_not_null: NOT NULL size
+support_attachments support_attachments_ticket_id_not_null: NOT NULL ticket_id
+support_attachments support_attachments_ticket_id_support_tickets_id_fk: FOREIGN KEY (ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE
+support_messages support_message_author_check: CHECK ((author = ANY (ARRAY['requester'::text, 'support'::text])))
+support_messages support_message_length_check: CHECK (((length(message) >= 1) AND (length(message) <= 4000)))
+support_messages support_messages_author_id_users_id_fk: FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE SET NULL
+support_messages support_messages_author_not_null: NOT NULL author
+support_messages support_messages_created_at_not_null: NOT NULL created_at
+support_messages support_messages_id_not_null: NOT NULL id
+support_messages support_messages_message_not_null: NOT NULL message
+support_messages support_messages_pkey: PRIMARY KEY (id)
+support_messages support_messages_ticket_id_not_null: NOT NULL ticket_id
+support_messages support_messages_ticket_id_support_tickets_id_fk: FOREIGN KEY (ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE
+support_tickets support_ticket_category_check: CHECK ((category = ANY (ARRAY['technical'::text, 'billing'::text, 'suggestion'::text, 'other'::text])))
+support_tickets support_ticket_number_uq: UNIQUE (number)
+support_tickets support_ticket_priority_check: CHECK ((priority = ANY (ARRAY['normal'::text, 'high'::text, 'urgent'::text])))
+support_tickets support_ticket_status_check: CHECK ((status = ANY (ARRAY['open'::text, 'reviewing'::text, 'answered'::text, 'closed'::text])))
+support_tickets support_tickets_category_not_null: NOT NULL category
+support_tickets support_tickets_created_at_not_null: NOT NULL created_at
+support_tickets support_tickets_id_not_null: NOT NULL id
+support_tickets support_tickets_number_not_null: NOT NULL number
+support_tickets support_tickets_pkey: PRIMARY KEY (id)
+support_tickets support_tickets_priority_not_null: NOT NULL priority
+support_tickets support_tickets_requester_id_not_null: NOT NULL requester_id
+support_tickets support_tickets_requester_id_users_id_fk: FOREIGN KEY (requester_id) REFERENCES users(id) ON DELETE CASCADE
+support_tickets support_tickets_status_not_null: NOT NULL status
+support_tickets support_tickets_subject_not_null: NOT NULL subject
+support_tickets support_tickets_updated_at_not_null: NOT NULL updated_at
 system_broadcasts system_broadcasts_created_at_not_null: NOT NULL created_at
 system_broadcasts system_broadcasts_created_by_not_null: NOT NULL created_by
 system_broadcasts system_broadcasts_created_by_users_id_fk: FOREIGN KEY (created_by) REFERENCES users(id)
@@ -1448,6 +1501,13 @@ site_submissions CREATE UNIQUE INDEX site_submissions_pkey ON public.site_submis
 subtasks CREATE INDEX subtasks_task_position_idx ON public.subtasks USING btree (task_id, "position")
 subtasks CREATE UNIQUE INDEX subtasks_pkey ON public.subtasks USING btree (id)
 subtasks CREATE UNIQUE INDEX subtasks_ws_id_uq ON public.subtasks USING btree (workspace_id, id)
+support_attachments CREATE UNIQUE INDEX support_attachments_pkey ON public.support_attachments USING btree (ticket_id)
+support_messages CREATE INDEX support_message_ticket_idx ON public.support_messages USING btree (ticket_id, created_at, id)
+support_messages CREATE UNIQUE INDEX support_messages_pkey ON public.support_messages USING btree (id)
+support_tickets CREATE INDEX support_ticket_requester_idx ON public.support_tickets USING btree (requester_id, updated_at, id)
+support_tickets CREATE INDEX support_ticket_updated_idx ON public.support_tickets USING btree (updated_at, id)
+support_tickets CREATE UNIQUE INDEX support_ticket_number_uq ON public.support_tickets USING btree (number)
+support_tickets CREATE UNIQUE INDEX support_tickets_pkey ON public.support_tickets USING btree (id)
 system_broadcasts CREATE INDEX system_broadcasts_active_starts_idx ON public.system_broadcasts USING btree (starts_at) WHERE ((archived_at IS NULL) AND (is_active = true))
 system_broadcasts CREATE INDEX system_broadcasts_created_by_idx ON public.system_broadcasts USING btree (created_by)
 system_broadcasts CREATE INDEX system_broadcasts_created_idx ON public.system_broadcasts USING btree (created_at DESC NULLS LAST, id DESC NULLS LAST)
@@ -1540,6 +1600,9 @@ site_redirects enabled=true forced=false
 site_revisions enabled=true forced=false
 site_submissions enabled=true forced=false
 subtasks enabled=true forced=true
+support_attachments enabled=true forced=false
+support_messages enabled=true forced=false
+support_tickets enabled=true forced=false
 system_broadcasts enabled=false forced=false
 task_assignees enabled=true forced=true
 task_attachments enabled=true forced=true
@@ -1604,6 +1667,21 @@ site_revisions site_revisions_read SELECT using(app.is_site_admin()) check()
 site_submissions site_submissions_admin ALL using(app.is_site_admin()) check(app.is_site_admin())
 site_submissions site_submissions_public_insert INSERT using() check((((payload ->> 'consent'::text) = 'true'::text) AND (status = 'new'::text) AND (notes = ''::text)))
 subtasks subtasks_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
+support_attachments support_attachment_insert INSERT using() check((EXISTS ( SELECT 1
+   FROM support_tickets t
+  WHERE ((t.id = support_attachments.ticket_id) AND (t.requester_id = ( SELECT app.current_user_id() AS current_user_id))))))
+support_attachments support_attachment_read SELECT using((EXISTS ( SELECT 1
+   FROM support_tickets
+  WHERE (support_tickets.id = support_attachments.ticket_id)))) check()
+support_messages support_message_insert INSERT using() check(((author_id = ( SELECT app.current_user_id() AS current_user_id)) AND (EXISTS ( SELECT 1
+   FROM support_tickets t
+  WHERE ((t.id = support_messages.ticket_id) AND (((support_messages.author = 'requester'::text) AND (t.requester_id = ( SELECT app.current_user_id() AS current_user_id))) OR ((support_messages.author = 'support'::text) AND ( SELECT app.is_site_admin() AS is_site_admin))))))))
+support_messages support_message_read SELECT using((EXISTS ( SELECT 1
+   FROM support_tickets
+  WHERE (support_tickets.id = support_messages.ticket_id)))) check()
+support_tickets support_ticket_insert INSERT using() check((requester_id = ( SELECT app.current_user_id() AS current_user_id)))
+support_tickets support_ticket_read SELECT using(((requester_id = ( SELECT app.current_user_id() AS current_user_id)) OR ( SELECT app.is_site_admin() AS is_site_admin))) check()
+support_tickets support_ticket_update UPDATE using(((requester_id = ( SELECT app.current_user_id() AS current_user_id)) OR ( SELECT app.is_site_admin() AS is_site_admin))) check(((requester_id = ( SELECT app.current_user_id() AS current_user_id)) OR ( SELECT app.is_site_admin() AS is_site_admin)))
 task_assignees task_assignees_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
 task_attachments task_attachments_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
 task_comments task_comments_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
@@ -1722,6 +1800,9 @@ site_redirects DELETE,INSERT,SELECT,UPDATE
 site_revisions INSERT,SELECT
 site_submissions INSERT,SELECT,UPDATE
 subtasks DELETE,INSERT,SELECT,UPDATE
+support_attachments INSERT,SELECT
+support_messages INSERT,SELECT
+support_tickets INSERT,SELECT,UPDATE
 system_broadcasts INSERT,SELECT,UPDATE
 task_assignees DELETE,INSERT,SELECT,UPDATE
 task_attachments DELETE,INSERT,SELECT,UPDATE
