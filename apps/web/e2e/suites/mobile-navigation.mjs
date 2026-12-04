@@ -95,9 +95,7 @@ try {
     check(
       (await visible(composer)) &&
         (await composer.getByRole('combobox', { name: 'پروژه', exact: true }).count()) === 0 &&
-        (await visible(
-          composer.getByRole('button', { name: 'انتخاب مهلت انجام' }).filter({ hasText: 'بدون مهلت' }),
-        )),
+        (await visible(composer.getByRole('button', { name: 'بدون مهلت', exact: true, pressed: true }))),
       at('quick creation inside a project is scoped and starts with an empty deadline'),
     );
     await composer.getByRole('button', { name: 'انصراف', exact: true }).click();

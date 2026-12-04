@@ -250,6 +250,25 @@ describe('M1 checklist: authentication', () => {
       expect(alert.rows.some((row) => row.payload.template === 'alert')).toBe(true);
     });
 
+    it('reports a signed-out refresh to same-origin visitors without a refresh cookie', async () => {
+      const anonymous = await t.http().post('/api/v1/auth/refresh').set('Origin', ORIGIN);
+      expect(anonymous.status).toBe(401);
+      expect(anonymous.body.code).toBe('REFRESH_INVALID');
+
+      const staleCsrf = await t
+        .http()
+        .post('/api/v1/auth/refresh')
+        .set('Origin', ORIGIN)
+        .set('Cookie', '__Host-taskin_csrf=stale')
+        .set('X-CSRF-Token', 'stale');
+      expect(staleCsrf.status).toBe(401);
+      expect(staleCsrf.body.code).toBe('REFRESH_INVALID');
+
+      const foreign = await t.http().post('/api/v1/auth/refresh').set('Origin', 'https://evil.example');
+      expect(foreign.status).toBe(403);
+      expect(foreign.body.code).toBe('CSRF_FAILED');
+    });
+
     it('needs the CSRF header and our origin', async () => {
       const session = await signIn(t);
       const noHeader = await t

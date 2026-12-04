@@ -197,7 +197,7 @@ export class SmsService {
   private readonly breakers = new Map<string, Breaker>();
   readonly providers: readonly SmsProvider[];
 
-  constructor(config: AppConfig) {
+  constructor(private readonly config: AppConfig) {
     const env = config.env;
     this.providers = env.SMS_PROVIDERS.map((name): SmsProvider => {
       switch (name) {
@@ -245,6 +245,13 @@ export class SmsService {
 
   async send(message: SmsMessage): Promise<SmsReceipt> {
     const causes: string[] = [];
+    const inviteLink = message.template === 'invite' ? message.tokens.link : undefined;
+    // Older queued invitations carry the entire URL. SMS.ir's template supplies the fixed prefix.
+    const queuedToken = inviteLink?.match(/^https?:\/\/[^/]+\/invite\/([A-Za-z0-9_-]+)$/)?.[1];
+    const bareToken = inviteLink?.match(/^[A-Za-z0-9_-]+$/)?.[0];
+    const fullLink = bareToken
+      ? new URL(`/invite/${bareToken}`, this.config.env.PUBLIC_WEB_ORIGIN).href
+      : inviteLink;
     for (const provider of this.providers) {
       const breaker = this.breakers.get(provider.name) ?? { failures: 0, openUntil: 0 };
       if (breaker.openUntil > Date.now()) {
@@ -252,7 +259,10 @@ export class SmsService {
         continue;
       }
       try {
-        const messageId = await provider.send(message);
+        const link = provider.name === 'smsir' ? (queuedToken ?? inviteLink) : fullLink;
+        const outgoing =
+          link && link !== inviteLink ? { ...message, tokens: { ...message.tokens, link } } : message;
+        const messageId = await provider.send(outgoing);
         this.breakers.set(provider.name, { failures: 0, openUntil: 0 });
         return { provider: provider.name, messageId };
       } catch (error) {

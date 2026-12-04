@@ -211,6 +211,41 @@
       "when": 1794528000000,
       "tag": "0029_invitation_sms_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796249626781,
+      "tag": "0030_payment_transactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796249627337,
+      "tag": "0031_payment_transactions_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796389087855,
+      "tag": "0032_payment_package_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796402992162,
+      "tag": "0033_short_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796402992910,
+      "tag": "0034_short_links_security",
+      "breakpoints": true
     }
   ]
 }

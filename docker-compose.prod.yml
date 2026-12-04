@@ -200,7 +200,11 @@ services:
       REDISCLI_AUTH: ${REDIS_RT_PASSWORD:?generate local secrets}
     command: [redis-server, /run/secrets/redis-rt.conf]
     secrets: [{ source: redis-rt-config, target: redis-rt.conf }]
-    tmpfs: ['/tmp:rw,noexec,nosuid,size=32m,uid=1000,gid=1000', '/data:rw,noexec,nosuid,size=16m,uid=1000,gid=1000']
+    tmpfs:
+      [
+        '/tmp:rw,noexec,nosuid,size=32m,uid=1000,gid=1000',
+        '/data:rw,noexec,nosuid,size=16m,uid=1000,gid=1000',
+      ]
     cpus: 0.5
     mem_limit: 192m
     pids_limit: 64
@@ -282,6 +286,10 @@ services:
     environment:
       <<: *api-environment
       APP_ROLE: http
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:-${PUBLIC_WEB_ORIGIN:-https://localhost:8443}}
+      ZIBAL_MERCHANT_ID: ${ZIBAL_MERCHANT_ID:-}
+      ZIBAL_SANDBOX: ${ZIBAL_SANDBOX:-false}
+      PAYMENT_PLAN_PRICES_RIAL: '${PAYMENT_PLAN_PRICES_RIAL:-}'
 
   realtime:
     <<: *api-service
@@ -308,9 +316,15 @@ services:
         NEXT_PUBLIC_DATA_SOURCE: api
         NEXT_PUBLIC_RT_URL: ''
         TASKIN_API_ORIGIN: http://api:4000
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
     user: node
     read_only: true
-    environment: { NODE_ENV: production, PORT: '3000', HOSTNAME: 0.0.0.0 }
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      HOSTNAME: 0.0.0.0
+      TASKIN_API_ORIGIN: http://api:4000
+      NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m,uid=1000,gid=1000
       - /app/apps/web/.next/cache:rw,noexec,nosuid,size=64m,uid=1000,gid=1000

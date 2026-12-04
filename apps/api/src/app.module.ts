@@ -9,6 +9,8 @@ import { AppConfig, ConfigModule } from './config/app-config.js';
 import type { Env } from './config/env.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { JwtAuthGuard } from './modules/auth/guards.js';
+import { BillingController } from './modules/billing/billing.controller.js';
+import { BillingService } from './modules/billing/billing.service.js';
 import { BroadcastsController } from './modules/broadcasts/broadcasts.controller.js';
 import { ChatController } from './modules/chat/chat.controller.js';
 import { SchedulingController } from './modules/chat/scheduling.controller.js';
@@ -83,6 +85,7 @@ class HttpApiModule {
         }),
       ],
       controllers: [
+        BillingController,
         BroadcastsController,
         AuthController,
         MeController,
@@ -95,7 +98,7 @@ class HttpApiModule {
         ChatController,
         SchedulingController,
       ],
-      providers: pipeline,
+      providers: [...pipeline, BillingService],
     };
   }
 }

@@ -37,6 +37,8 @@ export const ERROR_CATALOGUE: Readonly<
   IDEMPOTENCY_KEY_REUSED: { status: 422, title: 'The Idempotency-Key was used for a different request' },
   IDEMPOTENCY_IN_PROGRESS: { status: 409, title: 'The same request is still being processed' },
   WORKSPACE_NAME_MISMATCH: { status: 422, title: 'The name does not match' },
+  PAYMENT_UNAVAILABLE: { status: 503, title: 'Payments are temporarily unavailable' },
+  PAYMENT_FAILED: { status: 422, title: 'The payment could not be verified' },
   PLAN_LIMIT_REACHED: { status: 402, title: 'The plan limit is reached' },
   INVITATION_INVALID: { status: 410, title: 'The invitation is no longer valid' },
   INVITATION_ADDRESS_MISMATCH: { status: 403, title: 'The invitation was sent to another number' },

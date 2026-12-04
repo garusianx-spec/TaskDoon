@@ -217,10 +217,9 @@ check(
 );
 await menuFor('بازبینی امنیتی').click();
 await page.getByRole('menuitem', { name: 'تغییر نام ستون' }).click();
-await page.keyboard.press('Control+a');
-await page.keyboard.type('بازبینی نهایی');
-await page.keyboard.press('Enter');
-await pause(300);
+const columnName = page.getByRole('textbox', { name: 'نام تازه ستون بازبینی امنیتی', exact: true });
+await columnName.fill('بازبینی نهایی');
+await columnName.press('Enter');
 check(
   await eventually(async () => (await board.locator('[aria-label="ستون بازبینی نهایی"]').count()) === 1),
   'rename column inline',
@@ -529,8 +528,14 @@ check(
   await eventually(async () => (await switcher.textContent()).includes('تیم زیرساخت')),
   'new workspace is active',
 );
+const recentActivity = page.getByRole('region', { name: 'فعالیت‌های اخیر' });
 check(
-  await visible(page.getByText('هنوز فعالیتی در این فضای کاری ثبت نشده است.')),
+  (await visible(
+    recentActivity.getByRole('heading', {
+      name: 'هنوز فعالیتی در این فضای کاری ثبت نشده است',
+      exact: true,
+    }),
+  )) && (await recentActivity.getByRole('listitem').count()) === 0,
   'fresh workspace has its own (empty) activity',
 );
 await rail.getByRole('link', { name: 'پروژه‌ها و وظایف' }).click();

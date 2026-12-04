@@ -14,7 +14,7 @@ import { AppConfig } from '../../config/app-config.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { randomToken, SecretBox, sha256 } from '../../platform/crypto/crypto.js';
 import type { Tx } from '../../platform/db/database.js';
-import { effectiveLimits } from '../../platform/db/plan-limits.js';
+import { effectiveLimits, effectivePlanId } from '../../platform/db/plan-limits.js';
 import {
   departments,
   invitations,
@@ -34,6 +34,8 @@ import { MembershipService } from '../rbac/membership.service.js';
 import { DEPARTED_MEMBER_DAYS } from './members.service.js';
 
 type InvitationRow = typeof invitations.$inferSelect;
+
+const DEFAULT_SMS_RECIPIENT_NAME = 'همکار';
 
 interface Candidate {
   readonly raw: string;
@@ -136,6 +138,9 @@ export class InvitationsService {
         } else accepted.push(candidate);
       }
 
+      const inviter = accepted.some((candidate) => candidate.channel === 'sms')
+        ? await this.inviterDisplayName(tx, actor.userId)
+        : '';
       const created: InvitationView[] = [];
       for (const candidate of accepted) {
         const token = randomToken(32);
@@ -183,9 +188,10 @@ export class InvitationsService {
                   to: candidate.address,
                   template: 'invite',
                   tokens: {
-                    ...(candidate.name ? { name: candidate.name } : {}),
+                    name: candidate.name ?? DEFAULT_SMS_RECIPIENT_NAME,
+                    inviter,
                     workspace: workspace.name,
-                    link,
+                    link: this.box.seal(token),
                   },
                   sealed: ['link'],
                   invitation: { workspaceId: actor.workspaceId, id: row.id, attempt: 1 },
@@ -271,8 +277,10 @@ export class InvitationsService {
         .from(workspaces)
         .where(eq(workspaces.id, actor.workspaceId));
       if (!workspace) throw ApiError.notFound('The workspace');
+      const token = new URL(this.box.open(invitation.smsLinkSealed)).pathname.split('/').at(-1)!;
       const attempt = delivery.attemptCount + 1;
-      const name = invitation.smsAttempts?.[0]?.recipientName;
+      const name = invitation.smsAttempts?.[0]?.recipientName?.trim() || DEFAULT_SMS_RECIPIENT_NAME;
+      const inviter = await this.inviterDisplayName(tx, invitation.invitedBy);
       const attempts: InvitationSmsAttempt[] = [
         ...(invitation.smsAttempts ?? []),
         { number: attempt, status: 'queued', queuedAt: new Date().toISOString() },
@@ -292,9 +300,10 @@ export class InvitationsService {
           to: invitation.address,
           template: 'invite',
           tokens: {
-            ...(name ? { name } : {}),
+            name,
+            inviter,
             workspace: workspace.name,
-            link: invitation.smsLinkSealed,
+            link: this.box.seal(token),
           },
           sealed: ['link'],
           invitation: { workspaceId: actor.workspaceId, id: invitationId, attempt },
@@ -391,7 +400,7 @@ export class InvitationsService {
       const seat = await tx.execute(sql`
         update workspaces w set member_count = w.member_count + 1
         from plans p
-        where w.id = ${invitation.workspaceId} and p.id = w.plan_id
+        where w.id = ${invitation.workspaceId} and p.id = ${effectivePlanId('w')}
           and w.member_count < (${effectiveLimits('w', 'p')} ->> 'maxMembers')::int
         returning w.member_count`);
       if (seat.rows.length === 0)
@@ -462,6 +471,11 @@ export class InvitationsService {
       });
       return { workspaceId: invitation.workspaceId, role: row.roleKey as RoleId };
     });
+  }
+
+  private async inviterDisplayName(tx: Tx, userId: string): Promise<string> {
+    const [user] = await tx.select({ fullName: users.fullName }).from(users).where(eq(users.id, userId));
+    return user?.fullName.trim() || 'تسک‌دون';
   }
 
   private classify(raw: string, channel: InvitationChannel | undefined): Candidate | null {

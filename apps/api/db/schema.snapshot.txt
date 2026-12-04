@@ -266,6 +266,26 @@ password_reset_tokens.id uuid not null default app.uuidv7()
 password_reset_tokens.token_hash bytea not null
 password_reset_tokens.used_at timestamp with time zone
 password_reset_tokens.user_id uuid not null
+payment_transactions.amount bigint not null
+payment_transactions.authority text not null
+payment_transactions.billing_cycle text
+payment_transactions.created_at timestamp with time zone not null default now()
+payment_transactions.created_by uuid
+payment_transactions.currency text not null default 'IRR'::text
+payment_transactions.description text
+payment_transactions.gateway payment_gateway_provider not null
+payment_transactions.id uuid not null default app.uuidv7()
+payment_transactions.package_seats integer
+payment_transactions.package_storage_bytes bigint
+payment_transactions.period_end timestamp with time zone
+payment_transactions.period_start timestamp with time zone
+payment_transactions.plan_id text not null
+payment_transactions.ref_id text
+payment_transactions.sandbox boolean not null default false
+payment_transactions.status payment_transaction_status not null default 'pending'::payment_transaction_status
+payment_transactions.subscription_id uuid
+payment_transactions.verified_at timestamp with time zone
+payment_transactions.workspace_id uuid
 plans.created_at timestamp with time zone not null default now()
 plans.id text not null
 plans.limits jsonb not null
@@ -352,6 +372,15 @@ scheduled_messages.sent_at timestamp with time zone
 scheduled_messages.status scheduled_message_status not null default 'pending'::scheduled_message_status
 scheduled_messages.updated_at timestamp with time zone not null default now()
 scheduled_messages.workspace_id uuid not null
+short_links.clicks bigint not null default 0
+short_links.code character varying(32) not null
+short_links.created_at timestamp with time zone not null default now()
+short_links.created_by uuid
+short_links.description character varying(500)
+short_links.id uuid not null default app.uuidv7()
+short_links.is_active boolean not null default true
+short_links.target_url text not null
+short_links.title character varying(160)
 site_audit_log.action text not null
 site_audit_log.actor_id uuid
 site_audit_log.created_at timestamp with time zone not null default now()
@@ -871,6 +900,24 @@ password_reset_tokens password_reset_tokens_pkey: PRIMARY KEY (id)
 password_reset_tokens password_reset_tokens_token_hash_not_null: NOT NULL token_hash
 password_reset_tokens password_reset_tokens_user_id_not_null: NOT NULL user_id
 password_reset_tokens password_reset_tokens_user_id_users_id_fk: FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+payment_transactions payment_transactions_amount_not_null: NOT NULL amount
+payment_transactions payment_transactions_amount_positive: CHECK ((amount > 0))
+payment_transactions payment_transactions_authority_not_null: NOT NULL authority
+payment_transactions payment_transactions_created_at_not_null: NOT NULL created_at
+payment_transactions payment_transactions_created_by_users_id_fk: FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+payment_transactions payment_transactions_currency: CHECK ((currency = ANY (ARRAY['IRR'::text, 'IRT'::text])))
+payment_transactions payment_transactions_currency_not_null: NOT NULL currency
+payment_transactions payment_transactions_gateway_not_null: NOT NULL gateway
+payment_transactions payment_transactions_id_not_null: NOT NULL id
+payment_transactions payment_transactions_package: CHECK ((((package_seats IS NULL) AND (package_storage_bytes IS NULL) AND (billing_cycle IS NULL)) OR ((plan_id = 'team'::text) AND (package_seats IS NOT NULL) AND (package_seats = ANY (ARRAY[10, 20, 50, 100])) AND (package_storage_bytes IS NOT NULL) AND (package_storage_bytes > 0) AND (billing_cycle IS NOT NULL) AND (billing_cycle = ANY (ARRAY['monthly'::text, 'yearly'::text])))))
+payment_transactions payment_transactions_period: CHECK ((((period_start IS NULL) AND (period_end IS NULL) AND ((package_seats IS NULL) OR sandbox OR (status <> 'success'::payment_transaction_status))) OR ((period_start IS NOT NULL) AND (period_end IS NOT NULL) AND (period_end > period_start) AND (status = 'success'::payment_transaction_status) AND (NOT sandbox) AND (package_seats IS NOT NULL))))
+payment_transactions payment_transactions_pkey: PRIMARY KEY (id)
+payment_transactions payment_transactions_plan_id_not_null: NOT NULL plan_id
+payment_transactions payment_transactions_plan_id_plans_id_fk: FOREIGN KEY (plan_id) REFERENCES plans(id)
+payment_transactions payment_transactions_sandbox_not_null: NOT NULL sandbox
+payment_transactions payment_transactions_status_not_null: NOT NULL status
+payment_transactions payment_transactions_success_has_ref: CHECK (((status <> 'success'::payment_transaction_status) OR ((ref_id IS NOT NULL) AND (verified_at IS NOT NULL))))
+payment_transactions payment_transactions_workspace_id_workspaces_id_fk: FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE SET NULL
 plans plans_created_at_not_null: NOT NULL created_at
 plans plans_id_not_null: NOT NULL id
 plans plans_limits_not_null: NOT NULL limits
@@ -981,6 +1028,17 @@ scheduled_messages scheduled_messages_updated_at_not_null: NOT NULL updated_at
 scheduled_messages scheduled_messages_workspace_id_not_null: NOT NULL workspace_id
 scheduled_messages scheduled_messages_workspace_id_workspaces_id_fk: FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
 scheduled_messages scheduled_messages_ws_id_uq: UNIQUE (workspace_id, id)
+short_links short_links_clicks_check: CHECK (((clicks >= 0) AND (clicks <= '9007199254740991'::bigint)))
+short_links short_links_clicks_not_null: NOT NULL clicks
+short_links short_links_code_check: CHECK (((code)::text ~ '^[a-z0-9][a-z0-9-]{2,31}$'::text))
+short_links short_links_code_not_null: NOT NULL code
+short_links short_links_created_at_not_null: NOT NULL created_at
+short_links short_links_created_by_users_id_fk: FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+short_links short_links_id_not_null: NOT NULL id
+short_links short_links_is_active_not_null: NOT NULL is_active
+short_links short_links_pkey: PRIMARY KEY (id)
+short_links short_links_target_check: CHECK (((length(target_url) <= 2048) AND (target_url ~ '^https?://'::text)))
+short_links short_links_target_url_not_null: NOT NULL target_url
 site_audit_log site_audit_log_action_not_null: NOT NULL action
 site_audit_log site_audit_log_actor_id_fkey: FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
 site_audit_log site_audit_log_created_at_not_null: NOT NULL created_at
@@ -1338,6 +1396,11 @@ outbox_events CREATE UNIQUE INDEX outbox_events_pkey ON public.outbox_events USI
 password_reset_tokens CREATE INDEX password_reset_tokens_user_idx ON public.password_reset_tokens USING btree (user_id) WHERE (used_at IS NULL)
 password_reset_tokens CREATE UNIQUE INDEX password_reset_tokens_hash_uq ON public.password_reset_tokens USING btree (token_hash)
 password_reset_tokens CREATE UNIQUE INDEX password_reset_tokens_pkey ON public.password_reset_tokens USING btree (id)
+payment_transactions CREATE INDEX payment_transactions_status_created_idx ON public.payment_transactions USING btree (status, created_at)
+payment_transactions CREATE INDEX payment_transactions_workspace_created_idx ON public.payment_transactions USING btree (workspace_id, created_at DESC NULLS LAST)
+payment_transactions CREATE INDEX payment_transactions_workspace_period_idx ON public.payment_transactions USING btree (workspace_id, period_end DESC NULLS LAST) WHERE (period_end IS NOT NULL)
+payment_transactions CREATE UNIQUE INDEX payment_transactions_gateway_authority_uq ON public.payment_transactions USING btree (gateway, sandbox, authority)
+payment_transactions CREATE UNIQUE INDEX payment_transactions_pkey ON public.payment_transactions USING btree (id)
 plans CREATE UNIQUE INDEX plans_pkey ON public.plans USING btree (id)
 platform_audit_logs CREATE INDEX platform_audit_logs_admin_idx ON public.platform_audit_logs USING btree (admin_id, created_at DESC NULLS LAST)
 platform_audit_logs CREATE INDEX platform_audit_logs_target_idx ON public.platform_audit_logs USING btree (target_user_id, created_at DESC NULLS LAST) WHERE (target_user_id IS NOT NULL)
@@ -1367,6 +1430,8 @@ scheduled_messages CREATE INDEX scheduled_messages_due_idx ON public.scheduled_m
 scheduled_messages CREATE UNIQUE INDEX scheduled_messages_client_msg_uq ON public.scheduled_messages USING btree (conversation_id, author_id, client_msg_id)
 scheduled_messages CREATE UNIQUE INDEX scheduled_messages_pkey ON public.scheduled_messages USING btree (id)
 scheduled_messages CREATE UNIQUE INDEX scheduled_messages_ws_id_uq ON public.scheduled_messages USING btree (workspace_id, id)
+short_links CREATE UNIQUE INDEX short_links_code_uq ON public.short_links USING btree (code)
+short_links CREATE UNIQUE INDEX short_links_pkey ON public.short_links USING btree (id)
 site_audit_log CREATE INDEX site_audit_created_idx ON public.site_audit_log USING btree (created_at DESC)
 site_audit_log CREATE UNIQUE INDEX site_audit_log_pkey ON public.site_audit_log USING btree (id)
 site_documents CREATE INDEX site_documents_status_kind_idx ON public.site_documents USING btree (status, kind)
@@ -1456,6 +1521,7 @@ notifications enabled=true forced=true
 otp_challenges enabled=false forced=false
 outbox_events enabled=false forced=false
 password_reset_tokens enabled=false forced=false
+payment_transactions enabled=true forced=true
 plans enabled=false forced=false
 platform_audit_logs enabled=false forced=false
 project_departments enabled=true forced=true
@@ -1466,6 +1532,7 @@ refresh_tokens enabled=false forced=false
 role_permissions enabled=true forced=true
 roles enabled=true forced=true
 scheduled_messages enabled=true forced=true
+short_links enabled=true forced=false
 site_audit_log enabled=true forced=false
 site_documents enabled=true forced=false
 site_media enabled=true forced=false
@@ -1511,6 +1578,7 @@ note_categories note_categories_owner ALL using(((workspace_id = ( SELECT app.cu
 notes notes_owner ALL using(((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)) AND (owner_id = ( SELECT app.current_user_id() AS current_user_id)))) check(((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)) AND (owner_id = ( SELECT app.current_user_id() AS current_user_id))))
 notifications notifications_fanout ALL using(((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)) AND (( SELECT app.current_user_id() AS current_user_id) IS NULL))) check(((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)) AND (( SELECT app.current_user_id() AS current_user_id) IS NULL)))
 notifications notifications_recipient ALL using((recipient_id = ( SELECT app.current_user_id() AS current_user_id))) check()
+payment_transactions payment_transactions_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
 project_departments project_departments_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
 project_members project_members_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
 project_stars project_stars_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
@@ -1522,6 +1590,7 @@ roles roles_member_read SELECT using((EXISTS ( SELECT 1
   WHERE ((m.workspace_id = roles.workspace_id) AND (m.user_id = ( SELECT app.current_user_id() AS current_user_id)) AND (m.status = 'active'::member_status))))) check()
 roles roles_tenant ALL using((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id))) check((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)))
 scheduled_messages scheduled_messages_author ALL using(((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)) AND (author_id = ( SELECT app.current_user_id() AS current_user_id)))) check(((workspace_id = ( SELECT app.current_workspace_id() AS current_workspace_id)) AND (author_id = ( SELECT app.current_user_id() AS current_user_id))))
+short_links short_links_admin ALL using(( SELECT app.is_site_admin() AS is_site_admin)) check(( SELECT app.is_site_admin() AS is_site_admin))
 site_audit_log site_audit_admin SELECT using(app.is_site_admin()) check()
 site_audit_log site_audit_insert INSERT using() check((app.is_site_admin() AND (actor_id = app.current_user_id())))
 site_documents site_documents_read SELECT using(app.is_site_admin()) check()
@@ -1597,6 +1666,7 @@ app.protect_locked_role_permissions() invoker
 app.protect_locked_roles() invoker
 app.protect_primary_platform_owner() invoker
 app.published_site_documents(p_kind text, p_slug text) security definer
+app.resolve_short_link(p_code text, p_count_click boolean) security definer
 app.scheduled_messages_due(p_limit integer) security definer
 app.search_note_ids(p_pattern text) security definer
 app.search_task_ids(p_pattern text) security definer
@@ -1633,6 +1703,7 @@ notifications DELETE,INSERT,SELECT,UPDATE
 otp_challenges DELETE,INSERT,SELECT,UPDATE
 outbox_events DELETE,INSERT,SELECT,UPDATE
 password_reset_tokens DELETE,INSERT,SELECT,UPDATE
+payment_transactions INSERT,SELECT,UPDATE
 plans SELECT
 platform_audit_logs INSERT,SELECT
 project_departments DELETE,INSERT,SELECT,UPDATE
@@ -1643,6 +1714,7 @@ refresh_tokens DELETE,INSERT,SELECT,UPDATE
 role_permissions DELETE,INSERT,SELECT,UPDATE
 roles DELETE,INSERT,SELECT,UPDATE
 scheduled_messages DELETE,INSERT,SELECT,UPDATE
+short_links DELETE,INSERT,SELECT,UPDATE
 site_audit_log INSERT,SELECT
 site_documents INSERT,SELECT,UPDATE
 site_media INSERT,SELECT,UPDATE

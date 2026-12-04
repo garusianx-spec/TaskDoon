@@ -23,10 +23,10 @@ export class PlatformRoleGuard implements CanActivate {
     private readonly uow: UnitOfWork,
   ) {}
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const roleMeta = this.reflector.getAllAndOverride<PlatformAdminRole | readonly PlatformAdminRole[]>(ROLE, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const roleMeta = this.reflector.getAllAndOverride<PlatformAdminRole | readonly PlatformAdminRole[]>(
+      ROLE,
+      [context.getHandler(), context.getClass()],
+    );
     if (!roleMeta) return true;
     const allowed = Array.isArray(roleMeta) ? roleMeta : [roleMeta];
     const auth = context.switchToHttp().getRequest<AuthenticatedRequest>().auth;

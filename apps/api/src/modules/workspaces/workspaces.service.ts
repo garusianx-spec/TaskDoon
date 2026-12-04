@@ -13,7 +13,7 @@ import { monogram } from '@taskin/text';
 import { AppConfig } from '../../config/app-config.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Tx } from '../../platform/db/database.js';
-import { mergeLimits } from '../../platform/db/plan-limits.js';
+import { EFFECTIVE_LIMITS, EFFECTIVE_PLAN_ID, mergeLimits } from '../../platform/db/plan-limits.js';
 import { plans, roles, users, workspaceMembers, workspaces } from '../../platform/db/schema/all.js';
 import { UnitOfWork } from '../../platform/db/unit-of-work.js';
 import { ApiError } from '../../platform/http/api-error.js';
@@ -100,19 +100,19 @@ export class WorkspacesService {
   }
 
   async get(member: MembershipContext): Promise<WorkspaceView> {
-    const { row, limits } = await this.uow.run(
+    const { row, limits, planId } = await this.uow.run(
       { workspaceId: member.workspaceId, userId: member.userId },
       async ({ tx }) => {
         const [joined] = await tx
-          .select({ row: workspaces, limits: plans.limits })
+          .select({ row: workspaces, limits: EFFECTIVE_LIMITS, planId: EFFECTIVE_PLAN_ID })
           .from(workspaces)
-          .innerJoin(plans, eq(plans.id, workspaces.planId))
+          .innerJoin(plans, eq(plans.id, EFFECTIVE_PLAN_ID))
           .where(and(eq(workspaces.id, member.workspaceId), isNull(workspaces.deletedAt)));
         if (!joined) throw ApiError.notFound('The workspace');
         return joined;
       },
     );
-    return this.view(row, mergeLimits(limits, row.limitOverrides));
+    return this.view({ ...row, planId }, limits);
   }
 
   async update(member: MembershipContext, body: UpdateWorkspaceBody): Promise<WorkspaceView> {
@@ -179,7 +179,7 @@ export class WorkspacesService {
     if (iconKey !== undefined && before.iconKey && before.iconKey !== after.iconKey) {
       await this.storage.delete(before.iconKey).catch(() => undefined);
     }
-    return this.view(after, mergeLimits(await this.limits(after.planId), after.limitOverrides));
+    return this.get(member);
   }
 
   /**

@@ -1,5 +1,11 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
-import { BROADCAST_LEVELS, PERMISSION_ACTION_IDS, PERMISSION_MODULE_IDS } from '@taskin/contracts';
+import {
+  BROADCAST_LEVELS,
+  PAYMENT_GATEWAY_PROVIDERS,
+  PAYMENT_TRANSACTION_STATUSES,
+  PERMISSION_ACTION_IDS,
+  PERMISSION_MODULE_IDS,
+} from '@taskin/contracts';
 
 /** Enum literals match `@taskin/contracts` exactly, so rows map to API types without translation. */
 
@@ -130,3 +136,9 @@ export const scheduledMessageStatus = pgEnum('scheduled_message_status', [
   'cancelled',
   'failed',
 ]);
+
+/* ---------------------------------------------------------------- Billing: payment gateways */
+
+export const paymentGatewayProvider = pgEnum('payment_gateway_provider', PAYMENT_GATEWAY_PROVIDERS);
+
+export const paymentTransactionStatus = pgEnum('payment_transaction_status', PAYMENT_TRANSACTION_STATUSES);

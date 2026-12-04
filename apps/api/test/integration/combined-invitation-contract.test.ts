@@ -4,7 +4,6 @@ import {
   bearer,
   createTestApp,
   idempotencyKey,
-  invitationToken,
   localForm,
   ownerWithWorkspace,
   randomPhone,
@@ -21,7 +20,7 @@ describe('combined invitation creation contract audit', () => {
     await t?.close();
   });
 
-  it('queues the supplied name and a sealed canonical invitation link', async () => {
+  it('queues both names and a sealed invitation token', async () => {
     const { owner, workspace } = await ownerWithWorkspace(t);
     const phone = randomPhone();
     const key = idempotencyKey();
@@ -39,15 +38,13 @@ describe('combined invitation creation contract audit', () => {
     );
     const payload = result.rows[0]?.payload as { template: string; tokens: Record<string, string> };
     expect(payload.template).toBe('invite');
-    expect(Object.keys(payload.tokens).sort()).toEqual(['link', 'name', 'workspace']);
+    expect(Object.keys(payload.tokens).sort()).toEqual(['inviter', 'link', 'name', 'workspace']);
     expect(payload.tokens.name).toBe('همکار نمونه');
+    expect(payload.tokens.inviter).toBe('مالک فضای کاری');
     expect(payload.tokens.workspace).toBe(workspace.name);
-    const link = new URL(new SecretBox(t.env.APP_ENCRYPTION_KEY).open(payload.tokens.link!));
-    expect(link.origin).toBe('https://taskdoone.ir');
-    expect(link.pathname).toMatch(/^\/invite\/[A-Za-z0-9_-]+$/);
-    expect(link.search).toBe('');
-    expect(link.hash).toBe('');
-    const token = invitationToken(link.toString());
+    const token = new SecretBox(t.env.APP_ENCRYPTION_KEY).open(payload.tokens.link!);
+    expect(token).toMatch(/^[A-Za-z0-9_-]+$/);
+    const link = `https://taskdoone.ir/invite/${token}`;
     expect(JSON.stringify(payload)).not.toContain(token);
     const replay = await t
       .http()
@@ -59,7 +56,12 @@ describe('combined invitation creation contract audit', () => {
     expect(replay.body.created[0].id).toBe(response.body.created[0].id);
     await t.flushNotifications();
     const sms = t.sms.lastTo(phone)!;
-    expect(sms.tokens).toEqual({ name: 'همکار نمونه', workspace: workspace.name, link: link.toString() });
+    expect(sms.tokens).toEqual({
+      name: 'همکار نمونه',
+      inviter: 'مالک فضای کاری',
+      workspace: workspace.name,
+      link,
+    });
     expect(sms.text).toContain('همکار نمونه عزیز،');
     const other = await signIn(t, randomPhone());
     const wrong = await t.http().post('/api/v1/invitations/accept').set(bearer(other)).send({ token });
@@ -70,26 +72,23 @@ describe('combined invitation creation contract audit', () => {
     expect((await accept()).body.code).toBe('INVITATION_INVALID');
   });
 
-  it.each([undefined, '   '])(
-    'preserves unnamed recipients without substituting a name (%s)',
-    async (name) => {
-      const { owner, workspace } = await ownerWithWorkspace(t);
-      const phone = randomPhone();
-      const response = await t
-        .http()
-        .post(`/api/v1/workspaces/${workspace.id}/invitations`)
-        .set(bearer(owner))
-        .set('Idempotency-Key', idempotencyKey())
-        .send({ recipients: [{ address: localForm(phone), name }], role: 'member' });
-      expect(response.status).toBe(201);
-      await t.flushNotifications();
-      const sms = t.sms.lastTo(phone)!;
-      expect(Object.keys(sms.tokens).sort()).toEqual(['link', 'workspace']);
-      expect(sms.text).toBe(
-        `شما به فضای کاری «${workspace.name}» در تسک‌دون دعوت شده‌اید: ${sms.tokens.link}`,
-      );
-    },
-  );
+  it.each([undefined, '   '])('uses a fallback for unnamed recipients (%s)', async (name) => {
+    const { owner, workspace } = await ownerWithWorkspace(t);
+    const phone = randomPhone();
+    const response = await t
+      .http()
+      .post(`/api/v1/workspaces/${workspace.id}/invitations`)
+      .set(bearer(owner))
+      .set('Idempotency-Key', idempotencyKey())
+      .send({ recipients: [{ address: localForm(phone), name }], role: 'member' });
+    expect(response.status).toBe(201);
+    await t.flushNotifications();
+    const sms = t.sms.lastTo(phone)!;
+    expect(sms.tokens).toMatchObject({ name: 'همکار', inviter: 'مالک فضای کاری', workspace: workspace.name });
+    expect(sms.text).toBe(
+      `همکار عزیز، شما به فضای کاری «${workspace.name}» در تسک‌دون دعوت شده‌اید: ${sms.tokens.link}`,
+    );
+  });
 
   it.each(['x'.repeat(121), 'نام\nنام', 123])('rejects malformed recipient names', async (name) => {
     const { owner, workspace } = await ownerWithWorkspace(t);

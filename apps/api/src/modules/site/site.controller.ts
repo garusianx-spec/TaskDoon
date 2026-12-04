@@ -145,10 +145,11 @@ export class AdminSiteController {
   ) {
     return this.site.transition(admin, id, 'publish');
   }
-  @Post('documents/:id/unpublish') @HttpCode(200) @RequireCsrf() @requireRole('SUPER_ADMIN', 'ADMIN') unpublish(
-    @CurrentPlatformAdmin() admin: PlatformAdmin,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  @Post('documents/:id/unpublish')
+  @HttpCode(200)
+  @RequireCsrf()
+  @requireRole('SUPER_ADMIN', 'ADMIN')
+  unpublish(@CurrentPlatformAdmin() admin: PlatformAdmin, @Param('id', ParseUUIDPipe) id: string) {
     return this.site.transition(admin, id, 'unpublish');
   }
   @Post('documents/:id/archive') @HttpCode(200) @RequireCsrf() @requireRole('SUPER_ADMIN', 'ADMIN') archive(
@@ -216,10 +217,11 @@ export class AdminSiteController {
   ) {
     return this.site.mediaUpload(admin, body);
   }
-  @Post('media/:id/complete') @HttpCode(200) @RequireCsrf() @requireRole('SUPER_ADMIN', 'ADMIN') mediaComplete(
-    @CurrentPlatformAdmin() admin: PlatformAdmin,
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  @Post('media/:id/complete')
+  @HttpCode(200)
+  @RequireCsrf()
+  @requireRole('SUPER_ADMIN', 'ADMIN')
+  mediaComplete(@CurrentPlatformAdmin() admin: PlatformAdmin, @Param('id', ParseUUIDPipe) id: string) {
     return this.site.mediaComplete(admin, id);
   }
   @Patch('media/:id') @RequireCsrf() @requireRole('SUPER_ADMIN', 'ADMIN') updateMedia(

@@ -18,12 +18,7 @@ export function PageHeader({
   readonly className?: string;
 }) {
   return (
-    <header
-      className={cn(
-        'mb-6 flex flex-wrap items-start justify-between gap-3',
-        className,
-      )}
-    >
+    <header className={cn('mb-6 flex flex-wrap items-start justify-between gap-3', className)}>
       <div className="flex min-w-0 flex-col gap-1">
         <h1 className="text-heading-sm font-bold text-fg-primary">{title}</h1>
         {description && <p className="text-body-sm text-fg-tertiary">{description}</p>}

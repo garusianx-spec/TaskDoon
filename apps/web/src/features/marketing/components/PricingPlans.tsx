@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { PublishedSiteDocument } from '@taskin/contracts';
+import { TEAM_PACKAGE_CATALOG, TEAM_PACKAGE_SEATS, type PublishedSiteDocument } from '@taskin/contracts';
 import { asText, siteLinks } from '@/lib/site-utils';
 import { Arrow, SiteLink } from '@/features/marketing/components/SiteLink';
 import {
@@ -25,22 +25,16 @@ function faNumber(value: number): string {
   return new Intl.NumberFormat('fa-IR').format(value);
 }
 
-export interface TeamTier {
-  readonly users: number;
-  readonly storage: string;
-  readonly monthlyPrice: number;
-  readonly yearlyPrice: number;
-  readonly label: string;
-}
-
-export const TEAM_TIERS: readonly TeamTier[] = [
-  { users: 10, storage: '۵ گیگابایت', monthlyPrice: 350000, yearlyPrice: 3500000, label: '۱۰ کاربر' },
-  { users: 20, storage: '۱۰ گیگابایت', monthlyPrice: 590000, yearlyPrice: 5900000, label: '۲۰ کاربر' },
-  { users: 50, storage: '۲۵ گیگابایت', monthlyPrice: 1190000, yearlyPrice: 11900000, label: '۵۰ کاربر' },
-  { users: 100, storage: '۵۰ گیگابایت', monthlyPrice: 2390000, yearlyPrice: 23900000, label: '۱۰۰ کاربر' },
-];
-
-const DEFAULT_TIER: TeamTier = TEAM_TIERS[0] as TeamTier;
+export const TEAM_TIERS = TEAM_PACKAGE_SEATS.map((users) => {
+  const { storageGiB, monthly, yearly } = TEAM_PACKAGE_CATALOG[users];
+  return {
+    users,
+    storage: `${faNumber(storageGiB)} گیگابایت`,
+    monthlyPrice: monthly / 10,
+    yearlyPrice: yearly / 10,
+    label: `${faNumber(users)} کاربر`,
+  };
+});
 
 export function PricingPlans({
   documents,
@@ -51,7 +45,7 @@ export function PricingPlans({
 }) {
   const [yearly, setYearly] = useState(false);
   const [selectedTierIndex, setSelectedTierIndex] = useState(0);
-  const currentTier: TeamTier = TEAM_TIERS[selectedTierIndex] ?? DEFAULT_TIER;
+  const currentTier = TEAM_TIERS[selectedTierIndex] ?? TEAM_TIERS[0]!;
 
   useEffect(() => {
     trackViewPricing({ pageUrl: typeof window !== 'undefined' ? window.location.href : '/pricing' });
@@ -275,10 +269,7 @@ export function PricingPlans({
         <article className="marketing-plan is-recommended relative flex flex-col rounded-2xl border-2 border-brand-solid bg-[#0d121f] p-6 shadow-[0_0_40px_rgba(37,99,235,0.18)] transition-all duration-300 hover:shadow-[0_0_55px_rgba(37,99,235,0.28)] sm:p-8">
           <div className="absolute -top-3.5 start-6 z-10">
             <span className="inline-flex items-center gap-2 rounded-full bg-brand-solid px-3.5 py-1 text-caption font-bold text-white shadow-lg">
-              <span
-                className="size-2 animate-pulse rounded-full bg-white"
-                aria-hidden="true"
-              />
+              <span className="size-2 animate-pulse rounded-full bg-white" aria-hidden="true" />
               پیشنهاد ویژه برای تیم‌های در حال رشد
             </span>
           </div>
@@ -334,7 +325,7 @@ export function PricingPlans({
           </div>
 
           <SiteLink
-            href={`/feed?intent=signup&plan=pro&users=${currentTier.users}`}
+            href={`/more/workspace/billing?seats=${currentTier.users}&cycle=${yearly ? 'yearly' : 'monthly'}`}
             onClick={() => {
               trackSelectProPlan({
                 planId: 'team',
@@ -344,11 +335,14 @@ export function PricingPlans({
                 billingCycle: yearly ? 'yearly' : 'monthly',
               });
             }}
-            className="marketing-button marketing-button-primary mb-8 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-brand-solid px-6 font-semibold text-white shadow-md transition-all duration-200 hover:bg-brand-solid-hover hover:shadow-lg"
+            className="marketing-button marketing-button-primary mb-2 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-brand-solid px-6 font-semibold text-white shadow-md transition-all duration-200 hover:bg-brand-solid-hover hover:shadow-lg"
           >
-            <span>ارتقا آنلاین ({currentTier.label})</span>
+            <span>مشاهدهٔ بستهٔ قابل خرید</span>
             <Arrow />
           </SiteLink>
+          <p className="mb-6 text-sm text-zinc-400">
+            بسته و مبلغ قابل پرداخت در مرحلهٔ خرید نمایش داده می‌شود.
+          </p>
 
           <ul className="flex-1 space-y-3.5 text-sm text-zinc-200">
             <li className="flex items-center gap-2.5">

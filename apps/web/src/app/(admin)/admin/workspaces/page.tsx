@@ -14,7 +14,15 @@ import { useAdmin } from '@/features/admin/hooks/AdminSession';
 import { WORKSPACE_STATUS } from '@/features/admin/lib/format';
 import { useAdminLoad } from '@/features/admin/hooks/use-admin-load';
 import { problemMessage } from '@/lib/api-problem';
-import { Loaded, PageHeader, Panel, TD, TD_ACTIONS, TH, TH_ACTIONS } from '@/features/admin/components/AdminUi';
+import {
+  Loaded,
+  PageHeader,
+  Panel,
+  TD,
+  TD_ACTIONS,
+  TH,
+  TH_ACTIONS,
+} from '@/features/admin/components/AdminUi';
 import { DataTable, TableFrame } from '@/components/shared/DataTable';
 import { SuspendWorkspaceDialog } from '@/features/admin/components/SuspendWorkspaceDialog';
 import { TransferOwnershipDialog } from '@/features/admin/components/TransferOwnershipDialog';

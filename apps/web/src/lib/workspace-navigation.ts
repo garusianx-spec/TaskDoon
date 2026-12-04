@@ -7,6 +7,7 @@ const ROUTES = {
   account: '/more/account',
   appearance: '/more/account/appearance',
   workspaceSettings: '/more/workspace',
+  workspaceBilling: '/more/workspace/billing',
 } as const;
 
 export const workspaceRoutes = ROUTES;
@@ -32,6 +33,7 @@ export function mobileTabFor(pathname: string): string | undefined {
 export function mobilePageTitle(pathname: string): string | undefined {
   if (isRoute(pathname, ROUTES.appearance)) return 'ظاهر شخصی';
   if (isRoute(pathname, ROUTES.account)) return 'حساب من';
+  if (isRoute(pathname, ROUTES.workspaceBilling)) return 'خرید بسته';
   if (isRoute(pathname, ROUTES.workspaceSettings)) return 'تنظیمات فضای کاری';
   if (isRoute(pathname, '/settings/roles')) return 'نقش‌ها و سطوح دسترسی';
   if (isRoute(pathname, '/calendar')) return 'تقویم';
