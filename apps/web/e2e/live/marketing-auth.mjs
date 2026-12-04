@@ -117,7 +117,7 @@ try {
   check(requests.length === 0, 'public homepage does not initialize authentication or tenant data');
   const faqs = await (await fetch(`${base}/api/v1/public/site/faqs`)).json();
   check(
-    faqs.length > 0 && (await visible(page.getByRole('button', { name: faqs[0].title }))),
+    faqs.length > 0 && (await visible(page.getByText(faqs[0].title, { exact: true }))),
     'actual published FAQ documents render on the homepage',
   );
   const seal = page.locator('a[href^="https://trustseal.enamad.ir/"]');
@@ -149,45 +149,28 @@ try {
     (await page.getByText('شخصیت نمونه', { exact: false }).count()) === 0,
     'sample testimonials are not presented as customer proof',
   );
-  const journey = page.getByRole('tablist', { name: 'از گفتگو تا پیشرفت پروژه' });
-  await page.getByRole('button', { name: 'تبدیل پیام به وظیفه' }).click();
+  const preview = page.getByRole('tablist', { name: 'نمای فضای کاری نمونه' });
+  await preview.getByRole('tab', { name: 'برد کانبان' }).focus();
+  await page.keyboard.press('ArrowLeft');
   check(
-    await journey
-      .getByRole('tab')
-      .nth(1)
-      .evaluate((node) => node === document.activeElement),
-    'walkthrough moves keyboard focus to the task step',
+    (await preview.getByRole('tab', { name: 'فهرست کارها' }).getAttribute('aria-selected')) === 'true',
+    'workspace preview supports keyboard navigation in RTL',
   );
-  await page.getByRole('textbox', { name: 'عنوان وظیفهٔ نمونه' }).fill('پیگیری تصمیم واقعی تیم');
-  await journey.getByRole('tab').last().click();
-  const projectPanel = page.locator('.product-journey').getByRole('tabpanel', { name: /پروژه/ });
+  await preview.getByRole('tab', { name: 'گفتگو', exact: true }).click();
+  await page.getByRole('button', { name: 'تبدیل پیام به تسک' }).click();
   check(
-    (await visible(projectPanel.getByRole('heading', { name: 'بازبینی صفحهٔ معرفی محصول' }))) &&
-      (await projectPanel.getByRole('heading', { name: 'پیگیری تصمیم واقعی تیم' }).count()) === 0,
-    'a task draft leaves the board unchanged until submitted',
+    await visible(page.getByRole('status').filter({ hasText: 'در ستون «برای انجام» قرار گرفت' })),
+    'the preview announces a task created from a message',
   );
-  await journey.getByRole('tab').nth(1).click();
+  await preview.getByRole('tab', { name: 'برد کانبان' }).click();
   check(
-    (await page.getByRole('textbox', { name: 'عنوان وظیفهٔ نمونه' }).inputValue()) ===
-      'پیگیری تصمیم واقعی تیم',
-    'the unsent task draft survives changing tabs',
+    await visible(page.getByRole('heading', { name: 'بازبینی متن دعوت همکاران' })),
+    'the task appears on the sample board',
   );
-  await page.getByRole('button', { name: 'ساخت وظیفه در پیش‌نمایش' }).click();
-  check(
-    await visible(page.getByRole('heading', { name: 'پیگیری تصمیم واقعی تیم' })),
-    'the walkthrough carries the edited task into project tracking',
-  );
-  await page.getByRole('button', { name: 'تکمیل وظیفهٔ نمونه' }).click();
-  check(
-    await visible(page.getByText('وظیفه به ستون انجام‌شده منتقل شد.')),
-    'the interactive task moves to done',
-  );
-  await journey.getByRole('tab').last().focus();
-  await page.keyboard.press('Home');
-  check(
-    (await journey.getByRole('tab').first().getAttribute('aria-selected')) === 'true',
-    'walkthrough supports keyboard navigation in RTL',
-  );
+  await page.getByRole('tab', { name: 'تیم فنی' }).click();
+  check(await visible(page.getByText('رفع خطای بارگذاری فایل')), 'workflow selection shows team-specific tasks');
+  await page.getByRole('button', { name: 'سالانه', exact: true }).click();
+  check(await visible(page.getByText('۳٬۵۰۰٬۰۰۰', { exact: true })), 'annual pricing uses the shared billing catalog');
   for (const width of [360, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
     check(
@@ -204,10 +187,10 @@ try {
       .locator('.public-surface')
       .evaluate(
         (node) =>
-          getComputedStyle(node).backgroundColor === 'rgb(12, 17, 29)' &&
-          getComputedStyle(node).getPropertyValue('--brand-600').trim() === '53 56 205',
+          getComputedStyle(node).backgroundColor === 'rgb(16, 18, 16)' &&
+          getComputedStyle(node).getPropertyValue('--td-accent').trim() === '#d3fa82',
       ),
-    'public surface remains dark and indigo under a saved dark/teal workspace theme',
+    'public homepage keeps its graphite and lime palette under a saved dark/teal workspace theme',
   );
   check(
     await page.evaluate(() => JSON.parse(localStorage.getItem('taskin.theme')).mode === 'dark'),

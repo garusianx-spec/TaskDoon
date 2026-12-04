@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { PublishedSiteDocument, SiteSection } from '@taskin/contracts';
 import { asText, siteDate, siteHref, sitePath } from '@/lib/site-utils';
 import { getSiteSettings, safeCanonical, siteOrigin } from '@/lib/site-public';
@@ -10,9 +11,11 @@ import { LeadForm } from '@/features/marketing/components/LeadForm';
 export async function DocumentPage({
   document,
   documents,
+  home,
 }: {
   document: PublishedSiteDocument;
   documents: PublishedSiteDocument[];
+  home?: ReactNode;
 }) {
   const settings = await getSiteSettings();
   const origin = siteOrigin(settings);
@@ -133,7 +136,7 @@ export async function DocumentPage({
           </ol>
         </nav>
       )}
-      {firstHero < 0 && (
+      {!home && firstHero < 0 && (
         <header className="marketing-container marketing-page-intro">
           <h1>{document.title}</h1>
           {document.description && <p>{document.description}</p>}
@@ -160,25 +163,26 @@ export async function DocumentPage({
             ))}
         </nav>
       )}
-      {sections.map((section, index) => (
-        <SectionRenderer
-          key={section.id}
-          section={{
-            ...section,
-            ...(demoForm && index === firstHero && !section.cta
-              ? { cta: { label: 'رفتن به فرم درخواست دمو', href: '#' + demoForm.id } }
-              : {}),
-            data: {
-              ...(document.kind === 'page' && document.slug === 'faq' ? { searchable: true } : {}),
-              ...(pricingPage ? { comparison: true } : {}),
-              ...section.data,
-            },
-          }}
-          documents={documents}
-          isPrimary={index === firstHero}
-          article={document.kind === 'article'}
-        />
-      ))}
+      {home ??
+        sections.map((section, index) => (
+          <SectionRenderer
+            key={section.id}
+            section={{
+              ...section,
+              ...(demoForm && index === firstHero && !section.cta
+                ? { cta: { label: 'رفتن به فرم درخواست دمو', href: '#' + demoForm.id } }
+                : {}),
+              data: {
+                ...(document.kind === 'page' && document.slug === 'faq' ? { searchable: true } : {}),
+                ...(pricingPage ? { comparison: true } : {}),
+                ...section.data,
+              },
+            }}
+            documents={documents}
+            isPrimary={index === firstHero}
+            article={document.kind === 'article'}
+          />
+        ))}
       {sourceKind &&
         !(sourceKind === 'feature'
           ? has('feature-grid')

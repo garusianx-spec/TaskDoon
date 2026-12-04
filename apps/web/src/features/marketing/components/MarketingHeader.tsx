@@ -7,36 +7,47 @@ import { MarketingLogo } from '@/features/marketing/components/MarketingLogo';
 import { SiteLink, Arrow } from '@/features/marketing/components/SiteLink';
 import { trackCtaClick } from '@/lib/analytics';
 
+const homeLinks = [
+  { href: '#home-features', label: 'امکانات' },
+  { href: '#home-pricing', label: 'تعرفه‌ها' },
+  { href: '/blog', label: 'وبلاگ' },
+  { href: '#home-faq', label: 'سوالات متداول' },
+];
+
 export function MarketingHeader({
   links,
   cta,
   siteName,
   logo,
+  redesignedHome,
 }: {
   links: SiteLinkType[];
   cta: SiteLinkType | null;
   siteName: string;
   logo?: unknown;
+  redesignedHome: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
+  const open = drawerPath === pathname;
+  const isHome = pathname === '/' && redesignedHome;
+  const navigation = isHome ? homeLinks : links;
+  const primary = isHome ? { href: '/feed', label: 'شروع رایگان' } : cta;
+  const primaryHref = primary?.href === '/feed' ? '/feed?intent=signup' : primary?.href;
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
   return (
     <header
       className={`marketing-header ${scrolled ? 'is-scrolled' : ''}`}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
-          setOpen(false);
+          setDrawerPath(null);
           toggle.current?.focus();
         }
       }}
@@ -46,7 +57,7 @@ export function MarketingHeader({
           <MarketingLogo name={siteName} value={logo} />
         </SiteLink>
         <nav className="marketing-desktop-nav" aria-label="ناوبری اصلی">
-          {links.map((link, i) => (
+          {navigation.map((link, i) => (
             <SiteLink
               key={`${link.href}-${i}`}
               href={link.href}
@@ -58,20 +69,20 @@ export function MarketingHeader({
           ))}
         </nav>
         <div className="marketing-header-actions">
-          {cta?.href !== '/feed' && (
+          {(isHome || primary?.href !== '/feed') && (
             <SiteLink href="/feed" className="marketing-login">
-              ورود
+              {isHome ? 'ورود / ثبت‌نام' : 'ورود'}
             </SiteLink>
           )}
-          {cta && (
+          {primary && (
             <SiteLink
-              href={cta.href === '/feed' ? '/feed?intent=signup' : cta.href}
+              href={primaryHref}
               className="marketing-button marketing-button-primary marketing-header-cta shrink-0 whitespace-nowrap"
               onClick={() => {
-                trackCtaClick('header', cta.label, cta.href === '/feed' ? '/feed?intent=signup' : cta.href);
+                trackCtaClick('header', primary.label, primaryHref ?? primary.href);
               }}
             >
-              {cta.label}
+              {primary.label}
               <Arrow />
             </SiteLink>
           )}
@@ -82,7 +93,7 @@ export function MarketingHeader({
             aria-label={open ? 'بستن فهرست' : 'باز کردن فهرست'}
             aria-expanded={open}
             aria-controls="marketing-mobile-navigation"
-            onClick={() => setOpen(!open)}
+            onClick={() => setDrawerPath(open ? null : pathname)}
           >
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className="size-6">
               <path
@@ -100,16 +111,21 @@ export function MarketingHeader({
           id="marketing-mobile-navigation"
           aria-label="ناوبری موبایل"
           className="marketing-mobile-nav"
-          onClick={() => setOpen(false)}
+          onClick={() => setDrawerPath(null)}
         >
-          {links.map((link, i) => (
+          {navigation.map((link, i) => (
             <SiteLink key={`${link.href}-${i}`} href={link.href} className="marketing-nav-link">
               {link.label}
             </SiteLink>
           ))}
-          {cta && (
-            <SiteLink href={cta.href} className="marketing-button marketing-button-primary">
-              {cta.label}
+          {isHome && (
+            <SiteLink href="/feed" className="marketing-nav-link">
+              ورود / ثبت‌نام
+            </SiteLink>
+          )}
+          {primary && (
+            <SiteLink href={primaryHref} className="marketing-button marketing-button-primary">
+              {primary.label}
               <Arrow />
             </SiteLink>
           )}

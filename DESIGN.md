@@ -261,3 +261,18 @@ The walkthrough animates a newly selected panel for 240ms ease-out. The auth for
 - Don't apply the public theme to the document root or store it as a workspace preference.
 - Don't shrink a desktop screenshot to serve as the mobile product demonstration.
 - Don't use real workspace data in public product previews.
+
+## Marketing homepage
+
+The stock homepage uses a dark graphite canvas with lime for primary actions and selected
+states. The authenticated workspace and CMS-authored pages use their existing tokens.
+
+- Canvas `#101210`, panels `#181b17`, borders `#343a31`.
+- Text `#f5f6ef`, secondary text `#b7bdb1`, action and focus `#d3fa82`.
+- Self-hosted IRANYekanX carries the display type and interface labels. Prices and task
+  counts use Persian digits and tabular alignment.
+- The hero demonstrates the workflow with sample data. A message can become a task and
+  appear on the board or in the list. The tabs follow RTL keyboard order and honor reduced motion.
+- `TaskDoonHome.tsx` contains the section structure and Persian editorial copy.
+  `HomeInteractions.tsx` contains the interactive previews, billing selector and CTA tracking.
+  `taskdoon-home.css` scopes the tokens and responsive layouts to the homepage.

@@ -141,12 +141,12 @@ export function MarketingFooter({
                   <>
                     {asText(settings.contactEmail) && (
                       <SiteLink href={`mailto:${asText(settings.contactEmail)}`}>
-                        {asText(settings.contactEmail)}
+                        <bdi dir="ltr">{asText(settings.contactEmail)}</bdi>
                       </SiteLink>
                     )}
                     {asText(settings.contactPhone) && (
                       <SiteLink href={`tel:${asText(settings.contactPhone).replace(/\s/g, '')}`}>
-                        {asText(settings.contactPhone)}
+                        <bdi dir="ltr">{asText(settings.contactPhone)}</bdi>
                       </SiteLink>
                     )}
                     {asText(settings.businessAddress) && <p>{asText(settings.businessAddress)}</p>}

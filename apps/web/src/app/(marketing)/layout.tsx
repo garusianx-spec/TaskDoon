@@ -4,6 +4,7 @@ import { getSiteDocuments, getSiteSettings, publicSiteFetch } from '@/lib/site-p
 import { asText, siteLinks } from '@/lib/site-utils';
 import { PublicSurface } from '@/components/public/PublicSurface';
 import { MarketingHeader } from '@/features/marketing/components/MarketingHeader';
+import { usesRedesignedHome } from '@/features/marketing/home/default-home';
 import { MarketingFooter } from '@/features/marketing/components/MarketingFooter';
 import '@/features/marketing/components/marketing.css';
 import '@/features/marketing/components/homepage.css';
@@ -12,10 +13,11 @@ import '@/features/marketing/components/blog.css';
 export const dynamic = 'force-dynamic';
 
 export default async function MarketingLayout({ children }: { children: ReactNode }) {
-  const [settings, navigation, pages] = await Promise.all([
+  const [settings, navigation, pages, redesignedHome] = await Promise.all([
     getSiteSettings(),
     publicSiteFetch<PublishedSiteDocument>('/navigation'),
     getSiteDocuments('page'),
+    usesRedesignedHome(),
   ]);
   const data = navigation?.data ?? {};
   // Draft policies retain their existing approval workflow and are not dead public links.
@@ -31,6 +33,7 @@ export default async function MarketingLayout({ children }: { children: ReactNod
       </a>
       <MarketingHeader
         links={available(data.header)}
+        redesignedHome={redesignedHome}
         cta={siteLinks([settings.headerCta ?? settings.primaryCta])[0] ?? null}
         siteName={asText(settings.siteName, 'تسک‌دون')}
         logo={settings.logo}

@@ -191,7 +191,7 @@ try {
   check(await visible(page.getByRole('heading', { level: 1 })), 'homepage is readable in Chromium');
   await reportLab('1440x1000 desktop');
   await captureFullPage(`${out}/site-home-desktop.png`);
-  const productTabs = page.getByRole('tablist', { name: 'بخش‌های محصول' });
+  const productTabs = page.getByRole('tablist', { name: 'نمای فضای کاری نمونه' });
   const previewTabs = productTabs.getByRole('tab');
   await previewTabs.first().focus();
   await page.keyboard.press('End');
@@ -245,8 +245,9 @@ try {
     .getByRole('link', { name: 'امکانات', exact: true })
     .click();
   check(
-    await eventually(() => new URL(page.url()).pathname === '/features'),
-    'mobile menu follows a real features link',
+    (await eventually(() => new URL(page.url()).hash === '#home-features')) &&
+      (await visible(page.locator('#home-features'))),
+    'mobile menu opens the homepage features section',
   );
   check(
     !(await page.getByRole('navigation', { name: 'ناوبری موبایل' }).isVisible()),
