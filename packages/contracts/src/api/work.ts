@@ -49,6 +49,12 @@ export interface ProjectView {
   readonly createdAt: string;
 }
 
+export interface ProjectColumnInput {
+  readonly title: string;
+  readonly tone?: TagTone;
+  readonly status?: TaskStatus;
+}
+
 export interface CreateProjectBody {
   readonly key: string;
   readonly name: string;
@@ -63,6 +69,8 @@ export interface CreateProjectBody {
    * starts with all of them.
    */
   readonly memberIds?: readonly string[];
+  /** Optional initial board columns (1–20); defaults to the four built-in Kanban columns when omitted. */
+  readonly columns?: readonly ProjectColumnInput[];
 }
 
 export interface UpdateProjectBody {

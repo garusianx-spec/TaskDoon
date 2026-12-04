@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { ColumnDisposition, ColumnView, CreateColumnBody, UpdateColumnBody, WorkflowView } from '@taskin/contracts';
+import type { ColumnDisposition, ColumnView, CreateColumnBody, ProjectColumnInput, UpdateColumnBody, WorkflowView } from '@taskin/contracts';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Tx } from '../../platform/db/database.js';
 import { isUniqueViolation } from '../../platform/db/pg-errors.js';
@@ -30,9 +30,45 @@ export function columnView(row: ColumnRow): ColumnView {
  * A new project's own workflow with the four built-in columns; returns its id. Every project has
  * a workflow of its own, so no column change on one board reaches another.
  */
-export async function createProjectWorkflow(tx: Tx, workspaceId: string, name: string): Promise<string> {
+export async function createProjectWorkflow(
+  tx: Tx,
+  workspaceId: string,
+  name: string,
+  columns?: readonly ProjectColumnInput[],
+): Promise<string> {
   const [workflow] = await tx.insert(workflows).values({ workspaceId, name, isDefault: false }).returning({ id: workflows.id });
   if (!workflow) throw new Error('workflow insert returned nothing');
+  if (columns && columns.length > 0) {
+    const normalized = columns.map((column) => ({
+      title: column.title.trim().replace(/\s+/g, ' '),
+      tone: column.tone ?? ('gray' as const),
+      status: column.status ?? ('todo' as const),
+    }));
+    const seen = new Set<string>();
+    for (const column of normalized) {
+      if (!column.title || column.title.length > 40) {
+        throw ApiError.validation([{ field: 'columns', message: 'invalid column title' }]);
+      }
+      const key = column.title.toLowerCase();
+      if (seen.has(key)) {
+        throw ApiError.validation([{ field: 'columns', message: 'duplicate column title' }]);
+      }
+      seen.add(key);
+    }
+    const positions = keysBetween(null, null, normalized.length);
+    await tx.insert(boardColumns).values(
+      normalized.map((column, index) => ({
+        workspaceId,
+        workflowId: workflow.id,
+        title: column.title,
+        status: column.status,
+        tone: column.tone,
+        position: positions[index]!,
+        isBuiltin: false,
+      })),
+    );
+    return workflow.id;
+  }
   await tx.insert(boardColumns).values(BUILT_IN_COLUMNS.map((column) => ({ workspaceId, workflowId: workflow.id, ...column, isBuiltin: true })));
   return workflow.id;
 }

@@ -23,6 +23,7 @@ import type {
   PermissionModuleId,
   PresenceState,
   ProfileSettings,
+  ProjectColumnInput,
   Project,
   RoleId,
   ScheduledMessage,
@@ -464,6 +465,7 @@ export interface ProjectDraft {
   readonly customDepartments?: readonly { readonly id: string; readonly name: string }[];
   readonly memberIds?: readonly string[];
   readonly description: string;
+  readonly columns?: readonly ProjectColumnInput[];
 }
 
 export interface InvitationDraft {
@@ -1374,8 +1376,20 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
             )
             .map((department) => ({ ...department, memberCount: 0 })),
         ],
-        // Every project starts with a board of its own: its copy of the four built-in columns.
-        boardColumns: [...state.boardColumns, ...builtInColumnsFor(project.id)],
+        // Every project starts with a board of its own: requested template columns or the four built-in columns.
+        boardColumns: [
+          ...state.boardColumns,
+          ...(action.draft.columns?.length
+            ? action.draft.columns.map((column) => ({
+                id: nextId('col'),
+                projectId: project.id,
+                title: column.title.trim().replace(/\s+/g, ' '),
+                status: column.status ?? ('todo' as const),
+                tone: column.tone ?? ('gray' as const),
+                custom: true,
+              }))
+            : builtInColumnsFor(project.id)),
+        ],
         conversations: [...state.conversations, channel],
         announcement: `پروژه «${name}» ایجاد شد.`,
       };

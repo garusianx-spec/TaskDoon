@@ -1423,6 +1423,7 @@ export class LiveStore {
         ...(draft.description.trim() ? { description: draft.description.trim() } : {}),
         departmentIds,
         memberIds: [...new Set(draft.memberIds ?? [])],
+        ...(draft.columns?.length ? { columns: draft.columns } : {}),
       };
       const created = await api.projects.create(workspaceId, body, commandId);
       if (workspaceId !== this.workspaceId) throw new Error('The active workspace changed.');

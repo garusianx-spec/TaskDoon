@@ -121,8 +121,8 @@ export class ProjectsService {
       const others = [...new Set(body.memberIds ?? [])].filter((userId) => userId !== member.userId);
       for (const userId of others) await this.targetMember(tx, member.workspaceId, null, userId);
       await this.validateDepartments(tx, member.workspaceId, departmentIds);
-      // Every project owns its board: its own workflow, starting with the four built-in columns.
-      const workflow = { id: await createProjectWorkflow(tx, member.workspaceId, body.key) };
+      // Every project owns its board: its own workflow, using requested template columns or the four built-in columns.
+      const workflow = { id: await createProjectWorkflow(tx, member.workspaceId, body.key, body.columns) };
       try {
         const [created] = await tx
           .insert(projects)
