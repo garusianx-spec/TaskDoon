@@ -88,11 +88,28 @@ check(
 
 // Add named colleagues one at a time
 await rail.getByRole('button', { name: 'ایجاد سریع' }).click();
+// Select the address as soon as the dialog mounts, before its deferred autofocus runs.
+await page.evaluate(() => {
+  const observer = new MutationObserver(() => {
+    const address = document.querySelector('[role="dialog"] input[autocomplete="off"][dir="ltr"]');
+    if (!(address instanceof HTMLInputElement)) return;
+    observer.disconnect();
+    address.focus({ preventScroll: true });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+});
 await page.getByRole('menuitem', { name: 'دعوت همکار' }).click();
 dialog = page.getByRole('dialog', { name: 'دعوت همکار' });
 const emails = dialog.getByLabel('ایمیل یا شماره موبایل');
 const inviteName = dialog.getByLabel('نام و نام خانوادگی');
 const addColleague = dialog.getByRole('button', { name: 'افزودن همکار دیگر' });
+await page.evaluate(
+  () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+);
+check(
+  await emails.evaluate((input) => document.activeElement === input),
+  'invite autofocus preserves a chosen field',
+);
 await emails.fill('mina.karimi@rahnama.ir');
 await addColleague.click();
 check(await visible(dialog.getByText('نام همکار را وارد کنید.')), 'invitee name is required');
