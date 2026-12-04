@@ -2,7 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AccentId, ResolvedThemeMode, ThemeConfig, ThemeMode } from '@taskin/contracts';
-import { DEFAULT_THEME, THEME_STORAGE_KEY, parseThemeConfig } from '@/lib/theme';
+import { DEFAULT_THEME, THEME_STORAGE_KEY, THEME_SYNC_EVENT, parseThemeConfig } from '@/lib/theme';
+import { IS_LIVE } from '@/lib/data-source';
+import { hasCredentials } from '@/lib/api-client';
+import { accountEndpoints } from '@/features/account/api/endpoints';
 import { useIsomorphicLayoutEffect } from '@/hooks/useIsomorphicLayoutEffect';
 
 interface ThemeContextValue {
@@ -51,7 +54,7 @@ export function ThemeProvider({ children }: { readonly children: ReactNode }) {
     return () => query.removeEventListener('change', onChange);
   }, [theme.mode]);
 
-  // Keep every open tab of the workspace in sync.
+  // Keep every open tab of the workspace in sync, and adopt server-synced user preferences.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== THEME_STORAGE_KEY) return;
@@ -59,8 +62,18 @@ export function ThemeProvider({ children }: { readonly children: ReactNode }) {
       setTheme(next);
       setResolvedMode(resolve(next.mode));
     };
+    const onThemeSync = (event: Event) => {
+      const next = (event as CustomEvent<ThemeConfig>).detail;
+      if (!next) return;
+      setTheme(next);
+      setResolvedMode(resolve(next.mode));
+    };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener(THEME_SYNC_EVENT, onThemeSync);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(THEME_SYNC_EVENT, onThemeSync);
+    };
   }, []);
 
   const persist = useCallback((next: ThemeConfig) => {
@@ -71,6 +84,11 @@ export function ThemeProvider({ children }: { readonly children: ReactNode }) {
     } catch {
       // Storage can be unavailable (private mode, blocked cookies). The in-memory theme
       // still applies for this session; nothing else depends on persistence succeeding.
+    }
+    if (IS_LIVE && hasCredentials()) {
+      void accountEndpoints.me
+        .update({ themeMode: next.mode, themeAccent: next.accent })
+        .catch(() => undefined);
     }
   }, []);
 

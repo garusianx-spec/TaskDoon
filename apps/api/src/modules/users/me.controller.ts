@@ -2,7 +2,16 @@ import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsEmail, IsIn, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
 import { Transform } from 'class-transformer';
-import type { AvatarTone, MeResponse, MeUser, MeWorkspace, RoleId, UpdateMeBody } from '@taskin/contracts';
+import type {
+  AccentId,
+  AvatarTone,
+  MeResponse,
+  MeUser,
+  MeWorkspace,
+  RoleId,
+  ThemeMode,
+  UpdateMeBody,
+} from '@taskin/contracts';
 import { ROLE_IDS } from '@taskin/contracts';
 import type { AuthPrincipal } from '../../platform/http/request.js';
 import { MeUserDto } from '../auth/auth.dto.js';
@@ -10,6 +19,8 @@ import { Authenticated, CurrentAuth } from '../auth/guards.js';
 import { UsersService } from './users.service.js';
 
 export const AVATAR_TONES: readonly AvatarTone[] = ['brand', 'teal', 'violet', 'amber', 'rose', 'slate'];
+export const THEME_MODES: readonly ThemeMode[] = ['system', 'light', 'dark'];
+export const THEME_ACCENTS: readonly AccentId[] = ['indigo', 'teal', 'violet', 'rose', 'amber', 'ocean'];
 
 export class UpdateMeDto implements UpdateMeBody {
   @ApiPropertyOptional({ minLength: 2, maxLength: 80 })
@@ -29,6 +40,18 @@ export class UpdateMeDto implements UpdateMeBody {
   @IsOptional()
   @IsIn(AVATAR_TONES)
   readonly avatarTone?: AvatarTone;
+
+  @ApiPropertyOptional({ enum: THEME_MODES, nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsIn(THEME_MODES)
+  readonly themeMode?: ThemeMode | null;
+
+  @ApiPropertyOptional({ enum: THEME_ACCENTS, nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsIn(THEME_ACCENTS)
+  readonly themeAccent?: AccentId | null;
 }
 
 export class MeWorkspaceDto implements MeWorkspace {

@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
-import type { MeResponse, MeUser, MeWorkspace, RoleId, UpdateMeBody } from '@taskin/contracts';
+import type {
+  AccentId,
+  MeResponse,
+  MeUser,
+  MeWorkspace,
+  RoleId,
+  ThemeMode,
+  UpdateMeBody,
+} from '@taskin/contracts';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Tx } from '../../platform/db/database.js';
 import { isUniqueViolation } from '../../platform/db/pg-errors.js';
@@ -21,6 +29,8 @@ export function toMeUser(user: UserRow): MeUser {
     locale: user.locale,
     timeZone: user.timeZone,
     hasPassword: user.passwordHash !== null,
+    themeMode: (user.themeMode as ThemeMode | null) ?? null,
+    themeAccent: (user.themeAccent as AccentId | null) ?? null,
   };
 }
 
@@ -132,6 +142,8 @@ export class UsersService {
           .set({
             ...(patch.fullName !== undefined ? { fullName: patch.fullName.trim() } : {}),
             ...(patch.avatarTone !== undefined ? { avatarTone: patch.avatarTone } : {}),
+            ...(patch.themeMode !== undefined ? { themeMode: patch.themeMode } : {}),
+            ...(patch.themeAccent !== undefined ? { themeAccent: patch.themeAccent } : {}),
             // A changed address is unverified until the verification flow (M4) confirms it.
             ...(patch.email !== undefined
               ? {
