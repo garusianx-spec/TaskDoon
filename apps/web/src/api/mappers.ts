@@ -85,6 +85,7 @@ export function memberToUser(
     department: departmentIdFor(departmentName(member.departmentId)),
     presence: member.online ? member.presence : 'offline',
     avatarTone: member.avatarTone,
+    avatarUrl: member.avatarUrl ?? null,
     email: member.email ?? '',
     phone: displayPhone(member.phone),
     ...(member.status === 'left' ? { former: true } : {}),
@@ -102,6 +103,7 @@ export function meToUser(me: MeUser): User {
     department: 'operations',
     presence: 'online',
     avatarTone: me.avatarTone,
+    avatarUrl: me.avatarUrl ?? null,
     email: me.email ?? '',
     phone: displayPhone(me.phone),
   };

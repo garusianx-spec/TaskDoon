@@ -1,5 +1,6 @@
 'use client';
 
+import { ProfileAvatar } from '@/features/account/components/ProfileAvatar';
 import { useMemo, useState } from 'react';
 import type { DepartmentId, RoleId, User } from '@taskin/contracts';
 import { DEPARTMENTS, ROLES, roleLabel } from '@/data/reference';
@@ -13,7 +14,7 @@ import { useOverlays } from '@/components/overlays/OverlayProvider';
 import { PendingInvitationRow } from '@/features/workspace/components/directory/PendingInvitationRow';
 import { RemoveMemberDialog } from '@/features/workspace/components/directory/RemoveMemberDialog';
 import { useInvitationRefresh } from '@/features/workspace/hooks/useInvitationRefresh';
-import { Avatar, Badge, Button, Input, Select } from '@/components/ui';
+import { Badge, Button, Input, Select } from '@/components/ui';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { CallIcon, PeopleIcon, SearchIcon, SmsIcon, TrashIcon, UserAddIcon } from '@/components/icons';
 
@@ -171,7 +172,8 @@ function DirectoryContent() {
                 className="flex flex-col gap-3 rounded-xl border border-secondary bg-surface p-4 shadow-xs"
               >
                 <div className="flex items-start gap-3">
-                  <Avatar
+                  <ProfileAvatar
+                    avatarUrl={user.avatarUrl ?? null}
                     name={user.fullName}
                     initials={user.initials}
                     tone={user.avatarTone}

@@ -3,7 +3,8 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { NavigationList, NavigationRow, SectionBackLink } from '@/components/layout/NavigationList';
 import { ThemePicker } from '@/components/layout/ThemePicker';
-import { Avatar } from '@/components/ui';
+import { ProfileAvatar } from '@/features/account/components/ProfileAvatar';
+import { ProfilePhotoControl } from '@/features/account/components/ProfilePhotoControl';
 import { ClockIcon, LogoutIcon, MonitorIcon, ShieldIcon, UserIcon } from '@/components/icons';
 import { useOverlays } from '@/components/overlays/context';
 import { useWorkspace } from '@/store/WorkspaceProvider';
@@ -21,8 +22,9 @@ export function AccountSettingsScreen() {
             <SectionBackLink href={workspaceRoutes.more}>بیشتر</SectionBackLink>
             <h1 className="text-heading font-bold text-fg-primary">حساب من</h1>
           </header>
-          <div className="flex items-center gap-3 rounded-xl border border-secondary bg-surface p-4">
-            <Avatar
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-secondary bg-surface p-4">
+            <ProfileAvatar
+              avatarUrl={currentUser.avatarUrl ?? null}
               name={currentUser.fullName}
               initials={currentUser.initials}
               tone={currentUser.avatarTone}
@@ -37,6 +39,7 @@ export function AccountSettingsScreen() {
               </p>
               <p className="text-caption text-fg-secondary">{roleLabel(currentUser.role)}</p>
             </div>
+            <ProfilePhotoControl avatarUrl={currentUser.avatarUrl ?? null} />
           </div>
           <NavigationList id="account-preferences" title="تنظیمات شخصی">
             <NavigationRow

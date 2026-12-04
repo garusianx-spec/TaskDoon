@@ -20,5 +20,6 @@ export const fileEndpoints = {
     link: (workspaceId: string, attachmentId: string, disposition: FileLink['disposition']) =>
       http.get<FileLink>(`${workspacePath(workspaceId)}/files/${attachmentId}/link${query({ disposition })}`),
     iconTicket: () => http.post<UploadTicket>('/uploads/workspace-icon'),
+    avatarTicket: () => http.post<UploadTicket>('/uploads/profile-avatar'),
   },
 };

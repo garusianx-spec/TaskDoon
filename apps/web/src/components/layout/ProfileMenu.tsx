@@ -3,18 +3,27 @@
 import type { PresenceState } from '@taskin/contracts';
 import { PRESENCE_OPTIONS } from '@/data/reference';
 import { useOverlays } from '@/components/overlays/OverlayProvider';
-import { Avatar, Button, MenuItem, MenuList, Popover, PopoverDivider } from '@/components/ui';
+import { Button, MenuItem, MenuList, Popover, PopoverDivider } from '@/components/ui';
+import { ProfileAvatar } from '@/features/account/components/ProfileAvatar';
 import { ClockIcon, LogoutIcon, ShieldIcon, UserIcon } from '@/components/icons';
 
 interface ProfileMenuProps {
   readonly fullName: string;
   readonly initials: string;
+  readonly avatarUrl: string | null;
   readonly jobTitle: string;
   readonly presence: PresenceState;
   readonly statusMessage: string;
 }
 
-export function ProfileMenu({ fullName, initials, jobTitle, presence, statusMessage }: ProfileMenuProps) {
+export function ProfileMenu({
+  fullName,
+  initials,
+  avatarUrl,
+  jobTitle,
+  presence,
+  statusMessage,
+}: ProfileMenuProps) {
   const { open } = useOverlays();
   const presenceLabel = PRESENCE_OPTIONS.find((option) => option.id === presence)?.label ?? '';
 
@@ -26,7 +35,15 @@ export function ProfileMenu({ fullName, initials, jobTitle, presence, statusMess
       panelClassName="min-w-64"
       trigger={
         <button type="button" className="mt-1 rounded-full">
-          <Avatar name={fullName} initials={initials} tone="brand" size="md" presence={presence} decorative />
+          <ProfileAvatar
+            avatarUrl={avatarUrl}
+            name={fullName}
+            initials={initials}
+            tone="brand"
+            size="md"
+            presence={presence}
+            decorative
+          />
           <span className="sr-only">{`حساب کاربری — ${fullName}، ${presenceLabel}`}</span>
         </button>
       }
@@ -41,7 +58,8 @@ export function ProfileMenu({ fullName, initials, jobTitle, presence, statusMess
         return (
           <>
             <div className="flex items-center gap-3 px-2.5 py-2">
-              <Avatar
+              <ProfileAvatar
+                avatarUrl={avatarUrl}
                 name={fullName}
                 initials={initials}
                 tone="brand"

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsOptional, IsString, Length, ValidateIf } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
 import { Transform } from 'class-transformer';
 import type {
   AccentId,
@@ -52,6 +52,12 @@ export class UpdateMeDto implements UpdateMeBody {
   @ValidateIf((_, value) => value !== null)
   @IsIn(THEME_ACCENTS)
   readonly themeAccent?: AccentId | null;
+
+  @ApiPropertyOptional({ maxLength: 200 })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @MaxLength(200)
+  readonly avatarUploadKey?: string;
 }
 
 export class MeWorkspaceDto implements MeWorkspace {

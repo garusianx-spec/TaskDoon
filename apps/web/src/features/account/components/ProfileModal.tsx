@@ -4,12 +4,14 @@ import { useRef, useState } from 'react';
 import type { PresenceState, ProfileSettings, User } from '@taskin/contracts';
 import { PRESENCE_OPTIONS, departmentName, roleLabel } from '@/data/reference';
 import { cn } from '@/lib/utils';
+import { ProfileAvatar } from '@/features/account/components/ProfileAvatar';
+import { ProfilePhotoControl } from '@/features/account/components/ProfilePhotoControl';
 import { profileNameError } from '@/features/account/lib/profile-name';
 import { problemMessage } from '@/lib/api-problem';
 import { toPersianDigits } from '@taskin/jalali';
 import { useResetOnOpen } from '@/hooks/useResetOnOpen';
 import { useRovingFocus } from '@/hooks/useRovingFocus';
-import { Avatar, Badge, Button, Input, Modal } from '@/components/ui';
+import { Badge, Button, Input, Modal } from '@/components/ui';
 import { CloseIcon, InfoCircleIcon, ShieldIcon, UserIcon } from '@/components/icons';
 
 export interface ProfileModalProps {
@@ -111,8 +113,9 @@ export function ProfileModal({ open, user, profile, onClose, onSave, onOpenSecur
         }}
       >
         <fieldset disabled={saving} aria-busy={saving} className="flex min-w-0 flex-col gap-5">
-          <section className="flex items-center gap-4 rounded-xl border border-secondary bg-sunken p-4">
-            <Avatar
+          <section className="flex flex-wrap items-center gap-4 rounded-xl border border-secondary bg-sunken p-4">
+            <ProfileAvatar
+              avatarUrl={user.avatarUrl ?? null}
               name={user.fullName}
               initials={user.initials}
               tone={user.avatarTone}
@@ -129,6 +132,7 @@ export function ProfileModal({ open, user, profile, onClose, onSave, onOpenSecur
             <Badge tone="brand" size="md" className="self-start">
               {roleLabel(user.role)}
             </Badge>
+            <ProfilePhotoControl avatarUrl={user.avatarUrl ?? null} />
           </section>
 
           <Input

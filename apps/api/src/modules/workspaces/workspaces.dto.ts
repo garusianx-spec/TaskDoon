@@ -224,6 +224,7 @@ export class MemberViewDto implements MemberView {
   @ApiProperty() readonly phone!: string;
   @ApiProperty({ type: String, nullable: true }) readonly email!: string | null;
   @ApiProperty({ enum: AVATAR_TONES }) readonly avatarTone!: AvatarTone;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly avatarUrl?: string | null;
   @ApiProperty({ enum: ROLE_IDS }) readonly role!: RoleId;
   @ApiProperty() readonly isOwner!: boolean;
   @ApiProperty({ type: String, nullable: true, format: 'uuid' }) readonly departmentId!: string | null;

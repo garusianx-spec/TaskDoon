@@ -159,6 +159,7 @@ export class MeUserDto implements MeUser {
   @ApiProperty() readonly fullName!: string;
   @ApiProperty({ enum: ['brand', 'teal', 'violet', 'amber', 'rose', 'slate'] })
   readonly avatarTone!: AvatarTone;
+  @ApiPropertyOptional({ type: String, nullable: true }) readonly avatarUrl?: string | null;
   @ApiProperty({ example: 'fa-IR' }) readonly locale!: string;
   @ApiProperty({ example: 'Asia/Tehran' }) readonly timeZone!: string;
   @ApiProperty() readonly hasPassword!: boolean;

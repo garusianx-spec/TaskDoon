@@ -91,6 +91,7 @@ export interface MeUser {
   readonly email: string | null;
   readonly fullName: string;
   readonly avatarTone: AvatarTone;
+  readonly avatarUrl?: string | null;
   readonly locale: string;
   readonly timeZone: string;
   /** Owners and admins must have one; the UI prompts before any elevation. */
