@@ -94,9 +94,10 @@ describe('per-user theme preferences on /me', () => {
       run: vi.fn(async (_ctx: unknown, fn: (unit: { tx: typeof tx }) => Promise<unknown>) => fn({ tx })),
     };
     const audit = { write: vi.fn().mockResolvedValue(undefined) };
-    const storage = { presignGet: vi.fn() };
+    const storage = { presignGet: vi.fn(), delete: vi.fn().mockResolvedValue(undefined) };
+    const icons = { copyAvatar: vi.fn() };
 
-    const service = new UsersService(uow as never, audit as never, storage as never);
+    const service = new UsersService(uow as never, audit as never, storage as never, icons as never);
     const updated = await service.update('u-1', { themeMode: 'dark', themeAccent: 'teal' });
 
     expect(setSpy).toHaveBeenCalledWith(expect.objectContaining({ themeMode: 'dark', themeAccent: 'teal' }));
