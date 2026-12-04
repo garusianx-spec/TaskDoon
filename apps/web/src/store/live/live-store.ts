@@ -63,6 +63,7 @@ import { blobFromDataUrl, uploadFile } from '@/api/uploads';
 import { uploadWorkspaceIcon } from '@/features/workspace/api/workspace-icon';
 import { setFileResolver, type FileDisposition } from '@/store/files';
 import { session } from '@/features/auth/api/session';
+import { syncThemeFromUser } from '@/lib/theme';
 import { DEFAULT_PERMISSION_MATRIX, DEPARTMENTS } from '@/data/reference';
 import { LIVE_EMPTY_STATE } from '@/store/initial-state';
 import type { ConfirmedOperation } from '@/store/confirmed-operation';
@@ -481,6 +482,7 @@ export class LiveStore {
       const me = await api.me.get();
       if (token !== this.loadToken) return;
       session.updateUser(me.user);
+      syncThemeFromUser(me.user);
       this.patch({ user: me.user });
       // Workspaces the platform's administrators suspended are listed (and marked) but never opened.
       const usable = me.workspaces.filter((entry) => !entry.suspended);

@@ -35,6 +35,8 @@ export const users = pgTable(
     avatarTone: avatarTone().notNull().default('brand'),
     locale: text().notNull().default('fa-IR'),
     timeZone: text().notNull().default('Asia/Tehran'),
+    themeMode: text(),
+    themeAccent: text(),
     /** argon2id. Required before the user may hold the owner or admin role anywhere. */
     passwordHash: text(),
     passwordChangedAt: instant(),
@@ -71,6 +73,11 @@ export const users = pgTable(
     ),
     check('users_full_name_len', sql`char_length(${t.fullName}) between 2 and 80`),
     check('users_phone_e164', sql`${t.phone} ~ '^\\+[1-9][0-9]{7,14}$'`),
+    check('users_theme_mode', sql`${t.themeMode} is null or ${t.themeMode} in ('system', 'light', 'dark')`),
+    check(
+      'users_theme_accent',
+      sql`${t.themeAccent} is null or ${t.themeAccent} in ('indigo', 'teal', 'violet', 'rose', 'amber', 'ocean')`,
+    ),
   ],
 );
 

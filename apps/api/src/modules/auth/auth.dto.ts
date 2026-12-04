@@ -162,6 +162,10 @@ export class MeUserDto implements MeUser {
   @ApiProperty({ example: 'fa-IR' }) readonly locale!: string;
   @ApiProperty({ example: 'Asia/Tehran' }) readonly timeZone!: string;
   @ApiProperty() readonly hasPassword!: boolean;
+  @ApiPropertyOptional({ enum: ['system', 'light', 'dark'], nullable: true }) readonly themeMode?:
+    'system' | 'light' | 'dark' | null;
+  @ApiPropertyOptional({ enum: ['indigo', 'teal', 'violet', 'rose', 'amber', 'ocean'], nullable: true })
+  readonly themeAccent?: 'indigo' | 'teal' | 'violet' | 'rose' | 'amber' | 'ocean' | null;
 }
 
 export class AuthSessionDto implements AuthSession {

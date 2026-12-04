@@ -1,9 +1,10 @@
-import type { AccentDescriptor, AccentId, ThemeConfig, ThemeMode } from '@taskin/contracts';
+import type { AccentDescriptor, AccentId, MeUser, ThemeConfig, ThemeMode } from '@taskin/contracts';
 
 export const THEME_STORAGE_KEY = 'taskin.theme';
+export const THEME_SYNC_EVENT = 'taskin:theme-sync';
 
-/** Indigo is the corporate default palette. */
-export const DEFAULT_THEME: ThemeConfig = { mode: 'system', accent: 'indigo' };
+/** Light + Indigo is the corporate default palette for new/unconfigured users. */
+export const DEFAULT_THEME: ThemeConfig = { mode: 'light', accent: 'indigo' };
 
 export const THEME_MODES: ReadonlyArray<{ readonly id: ThemeMode; readonly label: string }> = [
   { id: 'system', label: 'سیستم' },
@@ -86,6 +87,27 @@ export function parseThemeConfig(raw: string | null): ThemeConfig {
   } catch {
     return DEFAULT_THEME;
   }
+}
+
+export function themeConfigFromUser(user: Pick<MeUser, 'themeMode' | 'themeAccent'>): ThemeConfig {
+  return {
+    mode: isThemeMode(user.themeMode) ? user.themeMode : DEFAULT_THEME.mode,
+    accent: isAccentId(user.themeAccent) ? user.themeAccent : DEFAULT_THEME.accent,
+  };
+}
+
+/** Syncs localStorage and mounted ThemeProvider from the signed-in user's server profile. */
+export function syncThemeFromUser(user: Pick<MeUser, 'themeMode' | 'themeAccent'>): ThemeConfig {
+  const next = themeConfigFromUser(user);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors in restricted browser modes.
+    }
+    window.dispatchEvent(new CustomEvent<ThemeConfig>(THEME_SYNC_EVENT, { detail: next }));
+  }
+  return next;
 }
 
 /**

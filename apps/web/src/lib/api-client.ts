@@ -47,6 +47,10 @@ export function installCredentials(next: Credentials): void {
   credentials = next;
 }
 
+export function hasCredentials(): boolean {
+  return Boolean(credentials.token());
+}
+
 export interface RequestOptions {
   readonly body?: unknown;
   /** Adds an `Idempotency-Key`, so a retried create is applied once. */
