@@ -14,8 +14,9 @@ export function TaskSidebarContainer({
   readonly currentUserId: string;
   readonly today?: string;
 }) {
-  const { state, dispatch, isWorkspaceOwner } = useWorkspace();
+  const { state, dispatch, currentUser, isWorkspaceOwner } = useWorkspace();
   const { open } = useOverlays();
+  const canCreateProject = isWorkspaceOwner || state.permissions[currentUser.role].boards.create;
 
   return (
     <TaskSidebar
@@ -26,7 +27,7 @@ export function TaskSidebarContainer({
       {...(today ? { today } : {})}
       onSmartViewChange={(view) => dispatch({ type: 'set-smart-view', view })}
       onProjectChange={(projectId) => dispatch({ type: 'set-project-filter', projectId })}
-      onCreateProject={() => open({ kind: 'project-composer' })}
+      {...(canCreateProject ? { onCreateProject: () => open({ kind: 'project-composer' }) } : {})}
       // Deleting (to the trash) and restoring projects are the workspace owner's alone.
       {...(isWorkspaceOwner
         ? {
