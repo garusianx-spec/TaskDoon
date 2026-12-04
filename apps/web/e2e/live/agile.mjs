@@ -149,6 +149,7 @@ check(
 await page.getByRole('button', { name: 'وظیفه جدید', exact: true }).click();
 const composer = page.getByRole('dialog', { name: 'تعریف وظیفه جدید' });
 await composer.getByLabel('عنوان وظیفه').fill('خروجی PDF گزارش');
+await composer.getByRole('button', { name: 'توضیحات، پیوست و جزئیات تکمیلی' }).click();
 await pick(composer, 'نوع', 'ویژگی');
 await composer.getByRole('button', { name: 'ایجاد وظیفه' }).click();
 await visible(dialog);

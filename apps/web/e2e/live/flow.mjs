@@ -210,14 +210,13 @@ try {
   await quickCreate(owner, 'وظیفه جدید');
   dialog = owner.getByRole('dialog', { name: 'تعریف وظیفه جدید' });
   await dialog.getByLabel('عنوان وظیفه').fill(taskTitle);
+  const guestAssignee = dialog.getByRole('button', { name: guestName, exact: true });
+  check(await visible(guestAssignee, 10_000), 'the owner can assign the new member');
+  await guestAssignee.click();
   check(
-    await eventually(
-      async () => (await dialog.getByRole('checkbox', { name: guestName }).count()) === 1,
-      10_000,
-    ),
-    'the owner can assign the new member',
+    await eventually(async () => (await guestAssignee.getAttribute('aria-pressed')) === 'true'),
+    'the selected member is marked as assigned',
   );
-  await dialog.getByRole('checkbox', { name: guestName }).click();
   const taskCreated = owner.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&

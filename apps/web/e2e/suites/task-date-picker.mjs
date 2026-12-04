@@ -9,6 +9,10 @@ const page = await (
 ).newPage();
 watchConsole(page);
 
+const deadlineLabel = 'انتخاب تاریخ دیگر';
+const noDeadline = (composer) =>
+  composer.getByRole('button', { name: 'بدون مهلت', exact: true, pressed: true });
+
 async function openComposer() {
   if (page.viewportSize().width < 640) {
     await page.locator('header').first().getByRole('button', { name: 'ایجاد سریع', exact: true }).click();
@@ -56,8 +60,8 @@ try {
     const composer = page.getByRole('dialog', { name: 'تعریف وظیفه جدید', exact: true });
     check(await visible(composer), `${width}px: task form opens`);
     await composer.getByLabel('عنوان وظیفه', { exact: true }).fill('بررسی تقویم وظیفه');
-    const deadline = composer.getByRole('button', { name: 'انتخاب مهلت انجام', exact: true });
-    check((await deadline.textContent()).includes('بدون مهلت'), `${width}px: a new deadline starts empty`);
+    check(await visible(noDeadline(composer)), `${width}px: a new deadline starts empty`);
+    const more = composer.getByRole('button', { name: 'توضیحات، پیوست و جزئیات تکمیلی' });
     check(await page.locator('html').evaluate((element) => element.dir === 'rtl'), `${width}px: Persian RTL`);
     if (width < 640) {
       const submit = composer.getByRole('button', { name: 'ایجاد وظیفه', exact: true });
@@ -65,7 +69,6 @@ try {
         await submit.evaluate((element) => element.getBoundingClientRect().height >= 44),
         `${width}px: the submit action has a 44px touch target`,
       );
-      const more = composer.getByRole('button', { name: 'جزئیات بیشتر' });
       check(
         (await more.getAttribute('aria-expanded')) === 'false',
         `${width}px: secondary fields start collapsed`,
@@ -75,9 +78,12 @@ try {
       await more.focus();
       await page.keyboard.press('Enter');
       check((await more.getAttribute('aria-expanded')) === 'true', `${width}px: keyboard opens the details`);
+    } else {
+      await more.click();
+      await page.screenshot({ path: `${out}/checkout-task-form-1280.png`, animations: 'disabled' });
     }
 
-    for (const label of ['انتخاب تاریخ شروع', 'انتخاب مهلت انجام']) {
+    for (const label of ['انتخاب تاریخ شروع', deadlineLabel]) {
       const trigger = composer.getByRole('button', { name: label, exact: true });
       check(
         await trigger.evaluate(
@@ -95,7 +101,7 @@ try {
         await eventually(() => contained(panel)),
         `${width}px: ${label} fits viewport and modal without horizontal scrolling`,
       );
-      if (width === 390 && label === 'انتخاب مهلت انجام') {
+      if (width === 390 && label === deadlineLabel) {
         await page.screenshot({ path: `${out}/phase2-jalali-deadline-390.png`, animations: 'disabled' });
       }
       check(
@@ -161,8 +167,8 @@ try {
   await openComposer();
   const composer = page.getByRole('dialog', { name: 'تعریف وظیفه جدید', exact: true });
   await composer.getByLabel('عنوان وظیفه', { exact: true }).fill('بررسی تغییر اندازه تقویم');
-  await composer.getByRole('button', { name: 'انتخاب مهلت انجام', exact: true }).click();
-  const panel = composer.getByRole('dialog', { name: 'انتخاب مهلت انجام', exact: true });
+  await composer.getByRole('button', { name: deadlineLabel, exact: true }).click();
+  const panel = composer.getByRole('dialog', { name: deadlineLabel, exact: true });
   await page.setViewportSize({ width: 375, height: 900 });
   check(await eventually(() => contained(panel)), 'open calendar repositions after desktop-to-mobile resize');
   const todayIso = await panel.locator('[aria-current="date"]').getAttribute('data-date');
@@ -171,18 +177,13 @@ try {
     await eventually(async () => !(await panel.isVisible()) && (await composer.isVisible())),
     'selecting today applies a date and keeps task form open',
   );
-  await composer.getByRole('button', { name: 'انتخاب مهلت انجام', exact: true }).click();
+  await composer.getByRole('button', { name: deadlineLabel, exact: true }).click();
   check(
     (await panel.locator(`[data-date="${todayIso}"]`).getAttribute('aria-selected')) === 'true',
     'Today selects the same civil date highlighted by the calendar',
   );
   await panel.getByRole('button', { name: 'حذف مهلت' }).click();
-  check(
-    (await composer.getByRole('button', { name: 'انتخاب مهلت انجام', exact: true }).textContent()).includes(
-      'بدون مهلت',
-    ),
-    'an explicitly selected deadline can be cleared',
-  );
+  check(await visible(noDeadline(composer)), 'an explicitly selected deadline can be cleared');
 } catch (error) {
   check(false, `calendar flow stopped: ${error.message}`);
 } finally {

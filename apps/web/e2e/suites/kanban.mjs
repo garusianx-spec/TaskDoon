@@ -144,6 +144,7 @@ await page.getByRole('button', { name: 'افزودن ستون', exact: true }).c
 await page.getByRole('button', { name: 'افزودن وظیفه به مسدود' }).click();
 const dialog = page.getByRole('dialog', { name: 'تعریف وظیفه جدید' });
 check(await visible(dialog), 'composer opens from column +');
+await dialog.getByRole('button', { name: 'توضیحات، پیوست و جزئیات تکمیلی' }).click();
 check(
   await eventually(async () =>
     (await dialog.getByRole('combobox', { name: 'ستون بورد' }).textContent()).includes('مسدود'),

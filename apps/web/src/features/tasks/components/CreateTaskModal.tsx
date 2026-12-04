@@ -110,7 +110,7 @@ export function CreateTaskModal({
           )}
 
           {/* Desktop keyboard shortcut hint */}
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-micro text-fg-tertiary me-auto">
+          <span className="me-auto hidden items-center gap-1.5 text-micro text-fg-tertiary sm:inline-flex">
             <kbd className="rounded border border-secondary bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-fg-secondary">
               Enter ↵
             </kbd>
@@ -215,7 +215,9 @@ export function CreateTaskModal({
                       className="flex items-center gap-2.5 rounded-lg border border-secondary bg-sunken p-2"
                     >
                       <SubtaskIcon size={16} className="shrink-0 text-fg-quaternary" />
-                      <span className="flex-1 truncate text-caption font-medium text-fg-primary">{title}</span>
+                      <span className="flex-1 truncate text-caption font-medium text-fg-primary">
+                        {title}
+                      </span>
                       <IconButton
                         label={`حذف «${title}» از زیروظیفه‌ها`}
                         icon={<CloseIcon size={14} />}
@@ -263,14 +265,14 @@ function TaskMoreDetails({
   const [expanded, setExpanded] = useState(hasContent);
 
   return (
-    <div className="flex flex-col gap-2 pt-1 border-t border-secondary/50">
+    <div className="flex flex-col gap-2 border-t border-secondary/50 pt-1">
       <Button
         variant="ghost"
         fullWidth
         aria-expanded={expanded}
         aria-controls={id}
         iconEnd={expanded ? <ChevronUpIcon size={16} /> : <ChevronDownIcon size={16} />}
-        className="min-h-10 max-sm:min-h-11 justify-between text-fg-secondary hover:text-fg-primary text-caption"
+        className="min-h-10 justify-between text-caption text-fg-secondary hover:text-fg-primary max-sm:min-h-11"
         onClick={() => setExpanded((value) => !value)}
       >
         <span>توضیحات، پیوست و جزئیات تکمیلی</span>

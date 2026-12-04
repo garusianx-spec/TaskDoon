@@ -47,6 +47,7 @@ await page.getByRole('button', { name: 'وظیفه جدید', exact: true }).cli
 const composer = page.getByRole('dialog', { name: 'تعریف وظیفه جدید' });
 await visible(composer);
 await composer.getByLabel('عنوان وظیفه').fill('خطای ورود با رمز عبور');
+await composer.getByRole('button', { name: 'توضیحات، پیوست و جزئیات تکمیلی' }).click();
 check(
   (await composer.getByRole('combobox', { name: 'شدت', exact: true }).count()) === 0,
   'severity is offered for bugs only',

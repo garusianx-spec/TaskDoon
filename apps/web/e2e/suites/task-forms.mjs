@@ -40,17 +40,18 @@ check(
   (await composer.getByRole('combobox', { name: 'پروژه', exact: true }).count()) === 0,
   'project-scoped creation infers the project without a redundant selector',
 );
+await composer.getByRole('button', { name: 'توضیحات، پیوست و جزئیات تکمیلی' }).click();
 check(
   await visible(composer.getByRole('button', { name: 'انتخاب تاریخ شروع', exact: true })),
   'creation offers a start date',
 );
 check(
-  await visible(composer.getByRole('button', { name: 'انتخاب مهلت انجام', exact: true })),
+  await visible(composer.getByRole('button', { name: 'انتخاب تاریخ دیگر', exact: true })),
   'creation retains its due date alongside start date',
 );
 const title = 'وظیفه آزمایشی فرم و فایل';
 await composer.getByLabel('عنوان وظیفه', { exact: true }).fill(title);
-await composer.getByLabel('توضیحات', { exact: true }).fill('متن اولیه برای بررسی ذخیره و لغو');
+await composer.getByLabel('توضیحات و زمینه وظیفه', { exact: true }).fill('متن اولیه برای بررسی ذخیره و لغو');
 await composer
   .locator('input[type="file"]')
   .setInputFiles({ name: 'empty.txt', mimeType: 'text/plain', buffer: Buffer.alloc(0) });

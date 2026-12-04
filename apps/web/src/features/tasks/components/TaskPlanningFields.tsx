@@ -48,10 +48,7 @@ export function TaskProjectField({
 export function TaskPrioritySelector({ model }: { readonly model: CreateTaskForm }) {
   const { form, setForm } = model;
 
-  const PRIORITY_CONFIG: Record<
-    TaskPriority,
-    { label: string; activeClass: string; dotClass: string }
-  > = {
+  const PRIORITY_CONFIG: Record<TaskPriority, { label: string; activeClass: string; dotClass: string }> = {
     urgent: {
       label: 'فوری',
       activeClass: 'border-rose-500/80 bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30',
@@ -89,7 +86,7 @@ export function TaskPrioritySelector({ model }: { readonly model: CreateTaskForm
               aria-checked={selected}
               onClick={() => setForm((current) => ({ ...current, priority: entry.id }))}
               className={cn(
-                'flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-caption font-medium transition-all cursor-pointer max-sm:min-h-11',
+                'flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-caption font-medium transition-all max-sm:min-h-11',
                 selected
                   ? config.activeClass
                   : 'border-secondary/70 bg-sunken/40 text-fg-tertiary hover:border-secondary hover:bg-hover hover:text-fg-secondary',
@@ -137,7 +134,7 @@ export function TaskAssigneeSelector({
             type="button"
             onClick={() => toggleUser(me.id)}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-caption transition-colors cursor-pointer max-sm:min-h-11',
+              'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-caption transition-colors max-sm:min-h-11',
               isAssignedToMe
                 ? 'border border-brand/40 bg-brand-subtle font-medium text-fg-brand'
                 : 'text-fg-tertiary hover:bg-hover hover:text-fg-primary',
@@ -169,7 +166,7 @@ export function TaskAssigneeSelector({
                 type="button"
                 onClick={() => toggleUser(user.id)}
                 aria-label={`حذف ${user.fullName}`}
-                className="ms-0.5 flex size-4 items-center justify-center rounded-full text-fg-tertiary hover:bg-hover hover:text-fg-primary cursor-pointer"
+                className="ms-0.5 flex size-4 cursor-pointer items-center justify-center rounded-full text-fg-tertiary hover:bg-hover hover:text-fg-primary"
               >
                 <CloseIcon size={12} />
               </button>
@@ -178,7 +175,7 @@ export function TaskAssigneeSelector({
           <button
             type="button"
             onClick={() => setForm((c) => ({ ...c, assigneeIds: [] }))}
-            className="ms-auto text-micro text-fg-tertiary hover:text-status-blocked transition-colors cursor-pointer"
+            className="ms-auto cursor-pointer text-micro text-fg-tertiary transition-colors hover:text-status-blocked"
           >
             پاک کردن همه
           </button>
@@ -186,7 +183,7 @@ export function TaskAssigneeSelector({
       )}
 
       {/* Quick member toggle row */}
-      <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto scrollbar-thin py-0.5">
+      <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto py-0.5 scrollbar-thin">
         {users.map((user) => {
           const selected = form.assigneeIds.includes(user.id);
           return (
@@ -196,9 +193,9 @@ export function TaskAssigneeSelector({
               onClick={() => toggleUser(user.id)}
               aria-pressed={selected}
               className={cn(
-                'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-caption transition-all cursor-pointer max-sm:min-h-11',
+                'inline-flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-caption transition-all max-sm:min-h-11',
                 selected
-                  ? 'border-brand bg-brand-subtle font-medium text-fg-primary ring-1 ring-brand/30 shadow-xs'
+                  ? 'border-brand bg-brand-subtle font-medium text-fg-primary shadow-xs ring-1 ring-brand/30'
                   : 'border-secondary bg-sunken text-fg-secondary hover:border-fg-tertiary hover:bg-hover',
               )}
             >
@@ -253,9 +250,10 @@ export function TaskDeadlineField({
       <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
+          aria-pressed={isToday}
           onClick={() => changeDeadline(currentToday)}
           className={cn(
-            'flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-caption transition-all cursor-pointer max-sm:min-h-11',
+            'flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-caption transition-all max-sm:min-h-11',
             isToday
               ? 'border-brand bg-brand-subtle font-medium text-fg-brand shadow-xs'
               : 'border-secondary bg-sunken text-fg-secondary hover:border-fg-tertiary hover:bg-hover',
@@ -266,9 +264,10 @@ export function TaskDeadlineField({
         </button>
         <button
           type="button"
+          aria-pressed={isTomorrow}
           onClick={() => changeDeadline(tomorrow)}
           className={cn(
-            'flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-caption transition-all cursor-pointer max-sm:min-h-11',
+            'flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-caption transition-all max-sm:min-h-11',
             isTomorrow
               ? 'border-brand bg-brand-subtle font-medium text-fg-brand shadow-xs'
               : 'border-secondary bg-sunken text-fg-secondary hover:border-fg-tertiary hover:bg-hover',
@@ -279,9 +278,10 @@ export function TaskDeadlineField({
         </button>
         <button
           type="button"
+          aria-pressed={isNextWeek}
           onClick={() => changeDeadline(nextWeek)}
           className={cn(
-            'flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-caption transition-all cursor-pointer max-sm:min-h-11',
+            'flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-caption transition-all max-sm:min-h-11',
             isNextWeek
               ? 'border-brand bg-brand-subtle font-medium text-fg-brand shadow-xs'
               : 'border-secondary bg-sunken text-fg-secondary hover:border-fg-tertiary hover:bg-hover',
@@ -292,9 +292,10 @@ export function TaskDeadlineField({
         </button>
         <button
           type="button"
+          aria-pressed={isNone}
           onClick={() => changeDeadline(null)}
           className={cn(
-            'flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-caption transition-all cursor-pointer max-sm:min-h-11',
+            'flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-caption transition-all max-sm:min-h-11',
             isNone
               ? 'border-secondary bg-sunken font-medium text-fg-primary'
               : 'border-secondary/60 bg-sunken/40 text-fg-tertiary hover:bg-hover hover:text-fg-secondary',
