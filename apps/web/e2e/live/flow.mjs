@@ -166,9 +166,9 @@ try {
 
   await quickCreate(owner, 'دعوت همکار');
   dialog = owner.getByRole('dialog', { name: 'دعوت همکار' });
-  const addresses = dialog.getByLabel('ایمیل یا شماره موبایل همکار');
+  const addresses = dialog.getByLabel('ایمیل یا شماره موبایل');
   await addresses.fill(guestPhone);
-  await dialog.getByLabel('نام همکار').fill('همکار آزمایشی');
+  await dialog.getByLabel('نام و نام خانوادگی').fill('همکار آزمایشی');
   const beforeInvite = logSize();
   await dialog.getByRole('button', { name: 'ارسال دعوت‌نامه' }).click();
   const link = await smsAfter(beforeInvite, INVITE, 'invitation link');

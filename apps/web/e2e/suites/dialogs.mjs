@@ -90,9 +90,9 @@ check(
 await rail.getByRole('button', { name: 'ایجاد سریع' }).click();
 await page.getByRole('menuitem', { name: 'دعوت همکار' }).click();
 dialog = page.getByRole('dialog', { name: 'دعوت همکار' });
-const emails = dialog.getByLabel('ایمیل یا شماره موبایل همکار');
-const inviteName = dialog.getByLabel('نام همکار');
-const addColleague = dialog.getByRole('button', { name: 'افزودن همکار' });
+const emails = dialog.getByLabel('ایمیل یا شماره موبایل');
+const inviteName = dialog.getByLabel('نام و نام خانوادگی');
+const addColleague = dialog.getByRole('button', { name: 'افزودن همکار دیگر' });
 await emails.fill('mina.karimi@rahnama.ir');
 await addColleague.click();
 check(await visible(dialog.getByText('نام همکار را وارد کنید.')), 'invitee name is required');

@@ -644,14 +644,17 @@ await page.keyboard.press('Escape');
 await page.goto(base + '/directory', { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'دعوت همکار' }).first().click();
 const invite = page.getByRole('dialog', { name: 'دعوت همکار' });
-const field = invite.getByLabel('ایمیل یا شماره موبایل همکار');
-const inviteName = invite.getByLabel('نام همکار');
-const addColleague = invite.getByRole('button', { name: 'افزودن همکار' });
+const field = invite.getByLabel('ایمیل یا شماره موبایل');
+const inviteName = invite.getByLabel('نام و نام خانوادگی');
+const addColleague = invite.getByRole('button', { name: 'افزودن همکار دیگر' });
 async function addInvitee(name, address) {
   await inviteName.fill(name);
   await field.fill(address);
   await addColleague.click();
 }
+await page.waitForFunction(
+  () => document.activeElement?.matches('[role="dialog"] input[data-autofocus]'),
+);
 await field.fill('0912 111 2233');
 check((await field.inputValue()) === '0912 111 2233', 'spaces inside a phone number do not split it');
 await addInvitee('همکار پیامکی', '0912 111 2233');

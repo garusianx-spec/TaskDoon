@@ -209,7 +209,7 @@ try {
     await main(page).getByRole('button', { name: 'دعوت همکار', exact: true }).click();
     const invite = page.getByRole('dialog', { name: 'دعوت همکار' });
     check(
-      await visible(invite.getByLabel('ایمیل یا شماره موبایل همکار')),
+      await visible(invite.getByLabel('ایمیل یا شماره موبایل')),
       at('Members opens the existing invite form'),
     );
     await page.keyboard.press('Escape');
