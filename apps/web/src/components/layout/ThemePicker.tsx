@@ -23,9 +23,11 @@ const MODE_ICONS: Readonly<Record<ThemeMode, typeof SunIcon>> = {
  */
 export function ThemePicker({
   className,
+  modeClassName,
   section = 'all',
 }: {
   readonly className?: string;
+  readonly modeClassName?: string;
   readonly section?: 'all' | 'mode' | 'accent';
 }) {
   const { theme, resolvedMode, setMode, setAccent } = useTheme();
@@ -45,8 +47,8 @@ export function ThemePicker({
   return (
     <div className={cn('flex w-80 flex-col gap-4 p-1', className)}>
       {section !== 'accent' && (
-        <section className="flex flex-col gap-2">
-          <h3 className="px-1 text-micro font-semibold uppercase tracking-wide text-fg-quaternary">
+        <section className={cn('flex flex-col gap-2', modeClassName)}>
+          <h3 className="px-1 text-micro font-semibold uppercase tracking-wide text-fg-secondary">
             حالت نمایش
           </h3>
           <div
@@ -68,7 +70,7 @@ export function ThemePicker({
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setMode(id)}
                   className={cn(
-                    'flex flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 text-caption font-medium transition-colors',
+                    'flex min-h-11 flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 text-caption font-medium transition-colors',
                     selected
                       ? 'border-brand bg-brand-subtle text-fg-brand'
                       : 'border-secondary bg-surface text-fg-tertiary hover:bg-hover hover:text-fg-secondary',
