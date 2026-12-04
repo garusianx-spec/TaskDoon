@@ -219,6 +219,22 @@
   transform: translateY(-1px);
 }
 
+.logoImage {
+  display: block;
+  block-size: 26px;
+  max-block-size: 28px;
+  inline-size: auto;
+  max-inline-size: 132px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: 0.78;
+  transition: opacity 180ms ease-out;
+}
+
+.logoItem:hover .logoImage {
+  opacity: 1;
+}
+
 .carouselRoot {
   display: grid;
   gap: 20px;
