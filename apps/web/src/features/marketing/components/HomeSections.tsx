@@ -346,30 +346,42 @@ export function HomeSection({
       ? wrap(
           <div className={motionStyles.logosSection}>
             {section.title && <p className={motionStyles.logosHeading}>{section.title}</p>}
-            <ul className={motionStyles.logosGrid}>
-              {items.map((item, index) => {
-                const logoSrc = startupLogoSrc(item.id);
-                return (
-                  <HomeEntrance enabled={isHome} asChild key={item.id ?? index} index={index} offset={8}>
-                    <li className={motionStyles.logoItem}>
-                      {item.media ? (
-                        <Media media={item.media} />
-                      ) : logoSrc ? (
-                        <img
-                          src={logoSrc}
-                          alt={item.title}
-                          className={motionStyles.logoImage}
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      ) : (
-                        <span>{item.title}</span>
-                      )}
-                    </li>
-                  </HomeEntrance>
-                );
-              })}
-            </ul>
+            <HomeEntrance enabled={isHome} offset={8}>
+              <div className={motionStyles.logosMarquee} dir="ltr">
+                <div className={motionStyles.logosMarqueeTrack}>
+                  {[0, 1].map((copy) => (
+                    <ul
+                      key={copy}
+                      className={motionStyles.logosGroup}
+                      aria-hidden={copy === 1 ? 'true' : undefined}
+                    >
+                      {items.map((item, index) => {
+                        const logoSrc = startupLogoSrc(item.id);
+                        return (
+                          <li className={motionStyles.logoItem} key={`${copy}-${item.id ?? index}`}>
+                            {item.media ? (
+                              <Media media={item.media} />
+                            ) : logoSrc ? (
+                              <img
+                                src={logoSrc}
+                                alt={copy === 1 ? '' : item.title}
+                                className={`${motionStyles.logoImage} ${
+                                  item.id === 'divar' ? motionStyles.logoImageSquare : ''
+                                }`}
+                                loading="lazy"
+                                decoding="async"
+                              />
+                            ) : (
+                              <span>{item.title}</span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ))}
+                </div>
+              </div>
+            </HomeEntrance>
           </div>,
           'home-logos-section',
         )
@@ -490,7 +502,18 @@ export function HomeSection({
   return null;
 }
 
-const STARTUP_LOGOS = new Set(['divar', 'digikala', 'snapp', 'tapsi', 'cafebazaar', 'alibaba']);
+const STARTUP_LOGOS = new Set([
+  'divar',
+  'digikala',
+  'snapp',
+  'tapsi',
+  'cafebazaar',
+  'alibaba',
+  'snappfood',
+  'filimo',
+  'torob',
+  'arvancloud',
+]);
 
 function startupLogoSrc(id?: string): string | null {
   return id && STARTUP_LOGOS.has(id) ? `/marketing/logos/${id}.svg` : null;

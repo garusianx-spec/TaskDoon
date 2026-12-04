@@ -31,6 +31,10 @@ export const TASKDOON_HOME_SECTIONS: SiteSection[] = [
       { id: 'tapsi', title: 'تپسی' },
       { id: 'cafebazaar', title: 'کافه‌بازار' },
       { id: 'alibaba', title: 'علی‌بابا' },
+      { id: 'snappfood', title: 'اسنپ‌فود' },
+      { id: 'filimo', title: 'فیلیمو' },
+      { id: 'torob', title: 'ترب' },
+      { id: 'arvancloud', title: 'ابرآروان' },
     ],
   }),
   block('home-workflow', 'steps', {

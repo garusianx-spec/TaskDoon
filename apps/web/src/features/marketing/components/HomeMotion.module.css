@@ -177,8 +177,11 @@
 
 .logosSection {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   text-align: center;
+  min-inline-size: 0;
+  inline-size: 100%;
 }
 
 .logosHeading {
@@ -188,13 +191,42 @@
   color: rgba(255, 255, 255, 0.56);
 }
 
-.logosGrid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
+.logosMarquee {
+  overflow: hidden;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-block: 4px;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+
+.logosMarqueeTrack {
+  display: flex;
+  inline-size: max-content;
+  animation: homeLogosMarquee 36s linear infinite;
+  will-change: transform;
+}
+
+.logosMarquee:hover .logosMarqueeTrack {
+  animation-play-state: paused;
+}
+
+.logosGroup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 14px 0 0;
+}
+
+@keyframes homeLogosMarquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 .logoItem {
@@ -202,14 +234,16 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-block-size: 56px;
-  padding: 12px 16px;
+  min-inline-size: 156px;
+  block-size: 60px;
+  padding: 12px 20px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(15, 22, 38, 0.55);
   color: rgba(255, 255, 255, 0.72);
   font-size: 0.95rem;
   font-weight: 600;
+  flex: 0 0 auto;
   transition:
     color 180ms ease-out,
     border-color 180ms ease-out,
@@ -234,8 +268,54 @@
   transition: opacity 180ms ease-out;
 }
 
+.logoImageSquare {
+  block-size: 36px;
+  max-block-size: 38px;
+}
+
 .logoItem:hover .logoImage {
   opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logosMarquee {
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .logosMarqueeTrack {
+    animation: none;
+    inline-size: 100%;
+    display: block;
+  }
+
+  .logosGroup[aria-hidden='true'] {
+    display: none;
+  }
+
+  .logosGroup {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    padding: 0;
+  }
+
+  .logoItem {
+    min-inline-size: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (max-width: 1024px) {
+  .logosGroup {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (max-width: 600px) {
+  .logosGroup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .carouselRoot {
