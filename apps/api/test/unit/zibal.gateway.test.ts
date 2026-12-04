@@ -44,6 +44,40 @@ describe('Zibal payment API', () => {
     await expect(gateway.verifyPayment(verify)).resolves.toEqual({ success: false });
   });
 
+  it('rejects a null reference even when the production verification reports a matching payment', async () => {
+    const send = vi.fn().mockResolvedValue({ ...paid, refNumber: null });
+    const gateway = new ZibalGateway(gatewayUrl, gatewayUrl, send);
+    await expect(gateway.verifyPayment({ ...verify, sandbox: false })).resolves.toEqual({
+      success: false,
+    });
+    expect(send).toHaveBeenCalledWith(gatewayUrl + '/v1/verify', {
+      merchant: merchantId,
+      trackId: Number(verify.authority),
+    });
+  });
+
+  it('accepts a null reference from a successful sandbox verification', async () => {
+    const gateway = new ZibalGateway(
+      gatewayUrl,
+      gatewayUrl,
+      vi.fn().mockResolvedValue({ ...paid, refNumber: null }),
+    );
+    await expect(gateway.verifyPayment({ ...verify, sandbox: true })).resolves.toEqual({
+      success: true,
+    });
+  });
+
+  it.each([
+    { ...paid, amount: 3499999, refNumber: null },
+    { ...paid, status: 2, refNumber: null },
+    { ...paid, result: 202, refNumber: null },
+    { ...paid, refNumber: undefined },
+    { ...paid, refNumber: 0 },
+  ])('still requires valid sandbox payment evidence (%j)', async (response) => {
+    const gateway = new ZibalGateway(gatewayUrl, gatewayUrl, vi.fn().mockResolvedValue(response));
+    await expect(gateway.verifyPayment({ ...verify, sandbox: true })).resolves.toEqual({ success: false });
+  });
+
   it('uses inquiry to recover an already verified payment with matching evidence', async () => {
     const send = vi.fn().mockResolvedValueOnce({ result: 201 }).mockResolvedValueOnce(paid);
     const gateway = new ZibalGateway(gatewayUrl, gatewayUrl, send);

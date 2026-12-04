@@ -16,6 +16,106 @@ describe('workspace billing', () => {
     app = undefined;
   });
 
+  it('quotes the browser purchase, returns to billing and isolates the result to the owner', async () => {
+    const t = await createTestApp({
+      ZIBAL_SANDBOX: 'true',
+      ZIBAL_API_BASE_URL: gateway,
+      PAYMENT_PLAN_PRICES_RIAL: JSON.stringify({ team: amount }),
+    });
+    app = t;
+    const { owner, workspace } = await ownerWithWorkspace(t);
+    const { owner: outsider, workspace: otherWorkspace } = await ownerWithWorkspace(t, 'فضای مستقل');
+    const billing = `/api/v1/workspaces/${workspace.id}/billing`;
+    const checkout = `${billing}/payments`;
+    const quote = { planId: 'team', expectedAmount: amount, expectedSandbox: true };
+    const auth = bearer(owner);
+
+    let callbackUrl = '';
+    let validPayment = false;
+    const fetchGateway = vi.fn(async (url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      expect(body.merchant).toBe('zibal');
+      if (url === gateway + '/v1/request') {
+        expect(body.amount).toBe(amount);
+        callbackUrl = String(body.callbackUrl);
+        return Response.json({ result: 100, trackId });
+      }
+      expect(url).toBe(gateway + '/v1/verify');
+      return Response.json({ result: 100, status: validPayment ? 1 : 2, amount, refNumber: null });
+    });
+    vi.stubGlobal('fetch', fetchGateway);
+
+    await t.http().get(`${billing}/offer`).expect(401);
+    await t.http().get(`${billing}/offer`).set(bearer(outsider)).expect(403);
+    await t.http().get(`${billing}/offer`).set(auth).expect(200, {
+      planId: 'team',
+      name: 'تیمی',
+      amount,
+      currency: 'IRR',
+      sandbox: true,
+    });
+    for (const stale of [{ expectedAmount: amount - 1 }, { expectedSandbox: false }]) {
+      await t
+        .http()
+        .post(checkout)
+        .set(auth)
+        .set('Idempotency-Key', idempotencyKey())
+        .send({ ...quote, ...stale })
+        .expect(409);
+    }
+    expect(fetchGateway).not.toHaveBeenCalled();
+    const created = await t
+      .http()
+      .post(checkout)
+      .set(auth)
+      .set('Idempotency-Key', idempotencyKey())
+      .send(quote)
+      .expect(201);
+    const { transactionId } = created.body as PaymentCheckoutView;
+    const statusPath = `${checkout}/${transactionId}`;
+    const callback = new URL(callbackUrl);
+    expect(callback.searchParams.get('returnToApp')).toBe('1');
+    callback.searchParams.set('trackId', String(trackId));
+    callback.searchParams.set('success', '0');
+    const result = new URL('/more/workspace/billing', t.env.PUBLIC_WEB_ORIGIN);
+    result.searchParams.set('workspaceId', workspace.id);
+    result.searchParams.set('transactionId', transactionId);
+    await t
+      .http()
+      .get(callback.pathname + callback.search)
+      .expect(303)
+      .expect('Location', result.href);
+    expect(fetchGateway).toHaveBeenCalledTimes(1);
+
+    callback.searchParams.set('success', '1');
+    await t
+      .http()
+      .get(callback.pathname + callback.search)
+      .expect(303)
+      .expect('Location', result.href);
+    await t.http().get(statusPath).set(auth).expect(200, {
+      status: 'pending',
+      sandbox: true,
+      amount,
+      currency: 'IRR',
+    });
+    await t.http().get(statusPath).set(bearer(outsider)).expect(403);
+    await t
+      .http()
+      .get(`/api/v1/workspaces/${otherWorkspace.id}/billing/payments/${transactionId}`)
+      .set(bearer(outsider))
+      .expect(404);
+
+    validPayment = true;
+    await t.http().post(`${statusPath}/verify`).set(auth).expect(200, { status: 'success' });
+    await t.http().get(statusPath).set(auth).expect(200, {
+      status: 'success',
+      sandbox: true,
+      amount,
+      currency: 'IRR',
+    });
+  });
+
   it.each([false, true])('settles a valid payment at most once (sandbox=%s)', async (sandbox) => {
     const t = await createTestApp({
       ZIBAL_MERCHANT_ID: merchant,
@@ -30,6 +130,7 @@ describe('workspace billing', () => {
     const key = idempotencyKey();
     let callbackUrl = '';
     let responseAmount = amount - 1;
+    let refNumber: number | null = null;
     const request = vi.fn(async (url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
       expect(body.merchant).toBe(sandbox ? 'zibal' : merchant);
@@ -41,7 +142,7 @@ describe('workspace billing', () => {
       }
       expect(url).toBe(gateway + '/v1/verify');
       expect(body.trackId).toBe(trackId);
-      return Response.json({ result: 100, status: 1, amount: responseAmount, refNumber: 8321 });
+      return Response.json({ result: 100, status: 1, amount: responseAmount, refNumber });
     });
     vi.stubGlobal('fetch', request);
 
@@ -105,6 +206,10 @@ describe('workspace billing', () => {
     expect(await plan()).toBe('free');
 
     responseAmount = amount;
+    if (!sandbox) {
+      await t.http().get(callbackPath()).expect(422);
+      refNumber = 8321;
+    }
     await Promise.all([
       t.http().get(callbackPath()).expect(200, { status: 'success' }),
       t.http().get(callbackPath()).expect(200, { status: 'success' }),
@@ -122,7 +227,9 @@ describe('workspace billing', () => {
       'select status, ref_id, verified_at from payment_transactions where id = $1',
       [payment.transactionId],
     );
-    expect(settled.rows).toEqual([{ status: 'success', ref_id: '8321', verified_at: expect.any(Date) }]);
+    expect(settled.rows).toEqual([
+      { status: 'success', ref_id: sandbox ? `sandbox:${trackId}` : '8321', verified_at: expect.any(Date) },
+    ]);
     expect((await t.appPool.query('select id from payment_transactions')).rows).toEqual([]);
     const audits = await t.admin.query<{ action: string }>(
       'select action from audit_logs where resource_id = $1 order by action',

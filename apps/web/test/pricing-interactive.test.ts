@@ -48,8 +48,10 @@ describe('interactive pricing team size and billing tiers', () => {
     expect(html).toContain(formattedPrice);
   });
 
-  it('configures CTA link with pro plan and selected tier user query param', () => {
+  it('opens workspace checkout without treating marketing tiers as purchasable quotes', () => {
     const html = renderToStaticMarkup(createElement(PricingPlans, { documents: [] }));
-    expect(html).toContain('href="/feed?intent=signup&amp;plan=pro&amp;users=10"');
+    expect(html).toContain('href="/more/workspace/billing"');
+    expect(html).toContain('بسته و مبلغ قابل پرداخت در مرحلهٔ خرید نمایش داده می‌شود.');
+    expect(html).not.toContain('plan=pro');
   });
 });

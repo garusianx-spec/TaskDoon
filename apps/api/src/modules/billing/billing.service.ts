@@ -1,6 +1,12 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import type { PaymentCheckoutView, PaymentTransactionStatus } from '@taskin/contracts';
+import type {
+  CreatePaymentBody,
+  PaymentCheckoutView,
+  PaymentOfferView,
+  PaymentStatusView,
+  PaymentTransactionStatus,
+} from '@taskin/contracts';
 import { and, eq, isNull } from 'drizzle-orm';
 import { AppConfig } from '../../config/app-config.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -26,18 +32,39 @@ export class BillingService {
     this.gateway = new ZibalGateway(config.env.ZIBAL_API_BASE_URL, config.env.ZIBAL_GATEWAY_BASE_URL);
   }
 
-  async checkout(workspaceId: string, userId: string, planId: string): Promise<PaymentCheckoutView> {
+  async offer(workspaceId: string, userId: string): Promise<PaymentOfferView> {
+    const planId = 'team';
+    return this.units.run({ workspaceId, userId }, async ({ tx }) => {
+      const workspace = await this.requireOwner(tx, workspaceId, userId);
+      const { sandbox } = this.gatewayMode();
+      const amount = this.configuredAmount(planId);
+      if (workspace.planId !== 'free') throw new ApiError('CONFLICT', 'Workspace already has a paid plan.');
+      const [plan] = await tx.select({ name: plans.name }).from(plans).where(eq(plans.id, planId));
+      if (!plan) throw ApiError.notFound('Payable plan');
+      return { planId, name: plan.name, amount, sandbox, currency: 'IRR' };
+    });
+  }
+
+  async checkout(workspaceId: string, userId: string, body: CreatePaymentBody): Promise<PaymentCheckoutView> {
+    const { planId, expectedAmount, expectedSandbox } = body;
+    const browserCheckout = expectedAmount !== undefined || expectedSandbox !== undefined;
     const scope = { workspaceId, userId };
     await this.units.run(scope, async ({ tx }) => {
-      await this.requireOwner(tx, workspaceId, userId);
+      const workspace = await this.requireOwner(tx, workspaceId, userId);
+      if (browserCheckout && workspace.planId !== 'free') {
+        throw new ApiError('CONFLICT', 'Workspace already has a paid plan.');
+      }
       const [plan] = await tx.select({ id: plans.id }).from(plans).where(eq(plans.id, planId));
-      if (!plan || planId === 'free') throw ApiError.notFound('Payable plan');
+      if (!plan || planId === 'free' || (browserCheckout && planId !== 'team'))
+        throw ApiError.notFound('Payable plan');
     });
 
     const { merchantId, sandbox } = this.gatewayMode();
     const env = this.config.env;
-    const amount = env.PAYMENT_PLAN_PRICES_RIAL[planId];
-    if (!Number.isSafeInteger(amount) || !amount || amount <= 0) throw new ApiError('PAYMENT_UNAVAILABLE');
+    const amount = this.configuredAmount(planId);
+    if (browserCheckout && (expectedAmount !== amount || expectedSandbox !== sandbox)) {
+      throw new ApiError('CONFLICT', 'The payment offer changed. Fetch it again.');
+    }
 
     const transactionId = randomUUID();
     const callback = new URL(
@@ -47,6 +74,7 @@ export class BillingService {
     callback.searchParams.set('workspaceId', workspaceId);
     callback.searchParams.set('transactionId', transactionId);
     callback.searchParams.set('signature', this.signature(workspaceId, transactionId));
+    if (browserCheckout) callback.searchParams.set('returnToApp', '1');
 
     const description = `TaskDoon workspace plan: ${planId}`;
     const payment = await this.callGateway(() =>
@@ -107,6 +135,32 @@ export class BillingService {
     return this.settle(workspaceId, transactionId, trackId, success === '1');
   }
 
+  browserReturnUrl(workspaceId: string, transactionId: string): string {
+    const url = new URL('/more/workspace/billing', this.config.env.PUBLIC_WEB_ORIGIN);
+    url.searchParams.set('workspaceId', workspaceId);
+    url.searchParams.set('transactionId', transactionId);
+    return url.href;
+  }
+
+  async status(workspaceId: string, userId: string, transactionId: string): Promise<PaymentStatusView> {
+    return this.units.run({ workspaceId, userId }, async ({ tx }) => {
+      await this.requireOwner(tx, workspaceId, userId);
+      const [payment] = await tx
+        .select({
+          status: paymentTransactions.status,
+          sandbox: paymentTransactions.sandbox,
+          amount: paymentTransactions.amount,
+          currency: paymentTransactions.currency,
+        })
+        .from(paymentTransactions)
+        .where(
+          and(eq(paymentTransactions.id, transactionId), eq(paymentTransactions.workspaceId, workspaceId)),
+        );
+      if (!payment) throw ApiError.notFound('Payment');
+      return { ...payment, currency: payment.currency === 'IRT' ? 'IRT' : 'IRR' };
+    });
+  }
+
   async verify(workspaceId: string, userId: string, transactionId: string): Promise<SettlementView> {
     await this.units.run({ workspaceId, userId }, async ({ tx }) => {
       await this.requireOwner(tx, workspaceId, userId);
@@ -143,8 +197,9 @@ export class BillingService {
         authority: payment.authority,
       }),
     );
-    if (!verified.success || !verified.refId) throw new ApiError('PAYMENT_FAILED');
-    const { refId } = verified;
+    if (!verified.success || (!verified.refId && !sandbox)) throw new ApiError('PAYMENT_FAILED');
+    // Zibal can confirm a sandbox payment without issuing a reference number.
+    const refId = verified.refId ?? `sandbox:${payment.authority}`;
 
     return this.units.run(scope, async ({ tx }) => {
       const [settled] = await tx
@@ -174,17 +229,24 @@ export class BillingService {
     });
   }
 
-  private async requireOwner(tx: Tx, workspaceId: string, userId: string): Promise<void> {
+  private async requireOwner(tx: Tx, workspaceId: string, userId: string) {
     const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.id, workspaceId));
     if (!workspace || workspace.deletedAt) throw ApiError.notFound('Workspace');
     if (workspace.ownerUserId !== userId) throw ApiError.forbidden();
     if (workspace.suspendedAt) throw new ApiError('WORKSPACE_SUSPENDED');
+    return workspace;
   }
 
   private signature(workspaceId: string, transactionId: string): string {
     return createHmac('sha256', Buffer.from(this.config.env.APP_ENCRYPTION_KEY, 'base64'))
       .update(`zibal-callback:${workspaceId}:${transactionId}`)
       .digest('hex');
+  }
+
+  private configuredAmount(planId: string): number {
+    const amount = this.config.env.PAYMENT_PLAN_PRICES_RIAL[planId];
+    if (!amount || !Number.isSafeInteger(amount) || amount <= 0) throw new ApiError('PAYMENT_UNAVAILABLE');
+    return amount;
   }
 
   private gatewayMode(): { merchantId: string; sandbox: boolean } {

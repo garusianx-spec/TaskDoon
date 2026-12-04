@@ -73,10 +73,12 @@ export class ZibalGateway implements PaymentGateway {
     const verification = await this.post('verify', body);
     // The gateway can have verified the payment before our database committed it.
     const response = verification.result === 201 ? await this.post('inquiry', body) : verification;
-    const refId = numericId(response.refNumber);
-    if (response.result !== 100 || response.status !== 1 || response.amount !== params.amount || !refId)
+    if (response.result !== 100 || response.status !== 1 || response.amount !== params.amount)
       return { success: false };
-    return { success: true, refId };
+
+    const refId = numericId(response.refNumber);
+    if (refId) return { success: true, refId };
+    return { success: params.sandbox === true && response.refNumber === null };
   }
 
   private post(operation: 'request' | 'verify' | 'inquiry', body: object): Promise<ZibalResponse> {
