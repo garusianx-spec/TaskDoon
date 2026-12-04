@@ -4,7 +4,7 @@ import { SmsIrProvider, renderSms } from '../../src/platform/sms/sms.js';
 const message = {
   to: '+989000000000',
   template: 'invite' as const,
-  tokens: { workspace: 'فضای آزمایشی', link: 'https://example.test/invite?token=synthetic' },
+  tokens: { workspace: 'فضای آزمایشی', link: 'synthetic-invite-token' },
 };
 
 afterEach(() => vi.unstubAllGlobals());

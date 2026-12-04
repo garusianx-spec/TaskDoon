@@ -1,34 +1,26 @@
 'use client';
 
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import type { DepartmentId, InvitationRecipient, RoleId } from '@taskin/contracts';
-import { looksLikePhone, normaliseIranMobile, parseRecipient, splitRecipients } from '@taskin/text';
+import { useRef, useState } from 'react';
+import type { DepartmentId, RoleId } from '@taskin/contracts';
+import { normaliseIranMobile, parseRecipient, splitRecipients } from '@taskin/text';
 import { useNamespacedId } from '@/hooks/useId';
 import { useResetOnOpen } from '@/hooks/useResetOnOpen';
 import { directory } from '@/store/directory';
 import { isProblem, newIdempotencyKey } from '@/lib/api-client';
 import { problemMessage } from '@/lib/api-problem';
 import { DEPARTMENTS } from '@/data/reference';
+import type { InvitationDraft } from '@/store/workspace-reducer';
 import type { InviteMemberModalProps } from '@/features/workspace/components/directory/InviteMemberModal';
 
-/** Separator keys that commit what has been typed so far. */
-const COMMIT_KEYS = ['Enter', ',', '،', ';', '؛', ' '];
-
-/** Addresses of existing members, read when the recipient is added. */
-const memberEmails = () => new Set(directory.users().map((user) => user.email.toLowerCase()));
-const memberMobiles = () =>
-  new Set(
-    directory
-      .users()
-      .map((user) => normaliseIranMobile(user.phone))
-      .filter(Boolean),
-  );
-
-/** A rejected entry and why — rendered with the entry bidi-isolated inside Persian copy. */
-interface Problem {
-  readonly token: string;
-  readonly reason: string;
-}
+type Recipient = InvitationDraft['recipients'][number];
+type Fields = { name: string; address: string };
+const emptyFields: Fields = { name: '', address: '' };
+const reasons = {
+  invalid_address: 'نشانی نامعتبر است.',
+  already_member: 'از قبل عضو سازمان است.',
+  already_invited: 'دعوت‌نامه در انتظار دارد.',
+  domain_not_allowed: 'دامنه ایمیل مجاز نیست.',
+};
 
 export function useInvitationForm({
   open,
@@ -36,115 +28,102 @@ export function useInvitationForm({
   departments,
   onSubmit,
 }: Pick<InviteMemberModalProps, 'open' | 'invitations' | 'departments' | 'onSubmit'>) {
-  const [recipients, setRecipients] = useState<readonly InvitationRecipient[]>([]);
-  const [pendingText, setPendingText] = useState('');
-  const [problems, setProblems] = useState<readonly Problem[]>([]);
+  const [recipients, setRecipients] = useState<readonly Recipient[]>([]);
+  const [fields, setFields] = useState(emptyFields);
+  const [errors, setErrors] = useState<Partial<Fields>>({});
+  const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
   const [role, setRole] = useState<RoleId>('member');
   const [department, setDepartment] = useState<DepartmentId>('');
   const [message, setMessage] = useState('');
-  const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const flight = useRef(false);
   const command = useRef<{ signature: string; id: string } | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const addressRef = useRef<HTMLInputElement>(null);
   const id = useNamespacedId('invite-');
 
   useResetOnOpen(open, () => {
     setRecipients([]);
-    setPendingText('');
-    setProblems([]);
+    setFields(emptyFields);
+    setErrors({});
+    setProblems({});
     setRole('member');
     const defaultName = DEPARTMENTS.find((entry) => entry.id === 'engineering')?.name;
     setDepartment(departments.find((entry) => entry.name === defaultName)?.id ?? departments[0]?.id ?? '');
     setMessage('');
-    setTouched(false);
     setSubmitError(null);
     command.current = null;
   });
 
-  /** Validates raw tokens and adds the good ones. Returns the list as it will be after commit. */
-  const commit = (raw: string): readonly InvitationRecipient[] => {
-    const tokens = splitRecipients(raw);
-    if (tokens.length === 0) return recipients;
+  function change(field: keyof Fields, value: string) {
+    setFields((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: '' }));
+  }
 
-    const accepted: InvitationRecipient[] = [];
-    const rejected: Problem[] = [];
-    for (const token of tokens) {
-      const parsed = parseRecipient(token);
-      if (!parsed.ok) {
-        rejected.push({ token, reason: parsed.reason });
-        continue;
-      }
+  function add(): readonly Recipient[] | null {
+    const name = fields.name.trim();
+    const raw = fields.address.trim();
+    const parsed = parseRecipient(raw);
+    const nextErrors: Partial<Fields> = {};
+    if (!name) nextErrors.name = 'نام همکار را وارد کنید.';
+    if (!raw) nextErrors.address = 'ایمیل یا شماره موبایل همکار را وارد کنید.';
+    else if (splitRecipients(raw).length > 1)
+      nextErrors.address = 'هر بار فقط یک ایمیل یا شماره موبایل وارد کنید.';
+    else if (!parsed.ok) nextErrors.address = parsed.reason;
+    else {
       const { address, channel } = parsed.recipient;
-      if ([...recipients, ...accepted].some((entry) => entry.address === address)) continue;
-      const members = channel === 'sms' ? memberMobiles() : memberEmails();
-      if (members.has(address)) rejected.push({ token, reason: 'از قبل عضو سازمان است.' });
-      else if (invitations.some((invitation) => invitation.address === address))
-        rejected.push({ token, reason: 'دعوت‌نامه در انتظار دارد.' });
-      else accepted.push(parsed.recipient);
+      if (recipients.some((entry) => entry.address === address))
+        nextErrors.address = 'این همکار به فهرست اضافه شده است.';
+      else if (
+        directory
+          .users()
+          .some(
+            (user) =>
+              (channel === 'sms' ? normaliseIranMobile(user.phone) : user.email.toLowerCase()) === address,
+          )
+      )
+        nextErrors.address = 'از قبل عضو سازمان است.';
+      else if (invitations.some((entry) => entry.address === address))
+        nextErrors.address = 'دعوت‌نامه در انتظار دارد.';
+      else if (recipients.length >= 50) nextErrors.address = 'در هر نوبت حداکثر ۵۰ دعوت‌نامه بفرستید.';
     }
-
-    const next = [...recipients, ...accepted];
+    setErrors(nextErrors);
+    if (nextErrors.name || nextErrors.address || !parsed.ok) {
+      (nextErrors.name ? nameRef : addressRef).current?.focus();
+      return null;
+    }
+    const next = [...recipients, { ...parsed.recipient, name }];
     setRecipients(next);
-    setProblems(rejected);
-    setPendingText('');
+    setFields(emptyFields);
     return next;
-  };
+  }
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (COMMIT_KEYS.includes(event.key)) {
-      if (!pendingText.trim()) {
-        if (event.key === 'Enter') event.preventDefault();
-        return;
-      }
-      // A space inside a half-typed phone number is grouping (`0912 123 …`), not a separator.
-      if (event.key === ' ' && looksLikePhone(pendingText) && !normaliseIranMobile(pendingText)) return;
-      event.preventDefault();
-      commit(pendingText);
-    } else if (event.key === 'Backspace' && pendingText === '' && recipients.length > 0) {
-      setRecipients((current) => current.slice(0, -1));
-    }
-  };
+  function addRecipient() {
+    if (!flight.current && add()) nameRef.current?.focus();
+  }
 
-  const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
-    const text = event.clipboardData.getData('text');
-    // A single entry pastes as text; anything that splits into several is committed at once.
-    if (splitRecipients(text).length < 2) return;
-    event.preventDefault();
-    commit(`${pendingText} ${text}`);
-  };
+  function removeRecipient(address: string) {
+    setRecipients((current) => current.filter((entry) => entry.address !== address));
+  }
 
   const submit = async () => {
     if (flight.current) return;
-    setTouched(true);
-    const finalList = pendingText.trim() ? commit(pendingText) : recipients;
-    if (finalList.length === 0) return;
-    const draft = {
-      recipients: finalList.map(({ name, ...recipient }) => ({
-        ...recipient,
-        ...(name?.trim() ? { name: name.trim() } : {}),
-      })),
-      role,
-      department,
-      message: message.trim(),
-    };
+    const hasDraft = fields.name.trim() || fields.address.trim();
+    const finalList = hasDraft || recipients.length === 0 ? add() : recipients;
+    if (!finalList) return;
+    const draft: InvitationDraft = { recipients: finalList, role, department, message: message.trim() };
     const signature = JSON.stringify(draft);
     if (command.current?.signature !== signature) command.current = { signature, id: newIdempotencyKey() };
     flight.current = true;
     setSubmitting(true);
     setSubmitError(null);
+    setProblems({});
     try {
       const result = await onSubmit(draft, command.current.id);
       if (result?.rejected.length) {
-        const labels = {
-          invalid_address: 'نشانی نامعتبر است.',
-          already_member: 'از قبل عضو سازمان است.',
-          already_invited: 'دعوت‌نامه در انتظار دارد.',
-          domain_not_allowed: 'دامنه ایمیل مجاز نیست.',
-        };
         setProblems(
-          result.rejected.map(({ address, reason }) => ({ token: address, reason: labels[reason] })),
+          Object.fromEntries(result.rejected.map(({ address, reason }) => [address, reasons[reason]])),
         );
         setRecipients(
           finalList.filter((entry) => result.rejected.some(({ address }) => address === entry.address)),
@@ -163,31 +142,24 @@ export function useInvitationForm({
     }
   };
 
-  const emptyError = touched && recipients.length === 0 && problems.length === 0;
-  const byEmail = recipients.filter((entry) => entry.channel === 'email').length;
-  const bySms = recipients.length - byEmail;
-
   return {
     recipients,
-    setRecipients,
-    pendingText,
-    setPendingText,
+    fields,
+    errors,
     problems,
+    change,
+    addRecipient,
+    removeRecipient,
     role,
     setRole,
     department,
     setDepartment,
     message,
     setMessage,
-    inputRef,
+    nameRef,
+    addressRef,
     id,
-    commit,
-    onKeyDown,
-    onPaste,
     submit,
-    emptyError,
-    byEmail,
-    bySms,
     submitting,
     submitError,
   };

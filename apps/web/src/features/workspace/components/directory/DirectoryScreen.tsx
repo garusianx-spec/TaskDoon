@@ -218,7 +218,9 @@ function DirectoryContent() {
                   )}
                   <span className="flex items-center gap-2 px-1.5 py-1 text-caption text-fg-secondary">
                     <CallIcon size={16} className="shrink-0 text-fg-quaternary" />
-                    <span className="truncate numeric">{user.phone}</span>
+                    <bdi dir="ltr" className="truncate numeric">
+                      {user.phone}
+                    </bdi>
                   </span>
                 </div>
               </li>

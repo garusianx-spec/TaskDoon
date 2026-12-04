@@ -164,7 +164,9 @@ export function ProfileModal({ open, user, profile, onClose, onSave, onOpenSecur
               )}
             </ProfileField>
             <ProfileField label="تلفن همراه">
-              <span className="numeric">{toPersianDigits(user.phone)}</span>
+              <bdi dir="ltr" className="numeric">
+                {toPersianDigits(user.phone)}
+              </bdi>
             </ProfileField>
             <ProfileField label="دپارتمان">{departmentName(user.department)}</ProfileField>
             <ProfileField label="نقش در فضای کاری">{roleLabel(user.role)}</ProfileField>

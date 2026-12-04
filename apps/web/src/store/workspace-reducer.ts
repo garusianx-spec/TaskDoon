@@ -468,7 +468,7 @@ export interface ProjectDraft {
 }
 
 export interface InvitationDraft {
-  readonly recipients: readonly InvitationRecipient[];
+  readonly recipients: readonly (InvitationRecipient & { readonly name: string })[];
   readonly role: RoleId;
   readonly department: DepartmentId;
   readonly message: string;
@@ -1530,7 +1530,7 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       const { draft } = action;
       // Skip anyone already invited, and repeats within the batch itself.
       const seen = new Set(state.invitations.map((invitation) => invitation.address));
-      const fresh: InvitationRecipient[] = [];
+      const fresh: InvitationDraft['recipients'][number][] = [];
       for (const recipient of draft.recipients) {
         if (seen.has(recipient.address)) continue;
         seen.add(recipient.address);
@@ -1542,7 +1542,7 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         id: nextId('inv'),
         address,
         channel,
-        ...(name ? { name } : {}),
+        name,
         role: draft.role,
         department: draft.department,
         message: draft.message,

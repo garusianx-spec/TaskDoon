@@ -1227,14 +1227,12 @@ export class LiveStore {
           (invitation) => !prev.invitations.some((entry) => entry.id === invitation.id),
         );
         if (created.length === 0) return;
+        const addresses = new Set(created.map((invitation) => invitation.address));
+        const recipients = action.draft.recipients.filter((recipient) => addresses.has(recipient.address));
         this.run(
           async () => {
             const result = await api.workspaces.invite(this.workspaceId, {
-              recipients: created.map(({ address, channel, name }) => ({
-                address,
-                channel,
-                ...(name ? { name } : {}),
-              })),
+              recipients,
               role: action.draft.role,
               departmentId: action.draft.department || null,
               message: action.draft.message,
