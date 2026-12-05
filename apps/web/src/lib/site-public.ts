@@ -5,13 +5,7 @@ import type { PublishedSiteDocument, SiteDocumentKind } from '@taskin/contracts'
 import { asText, siteHref, sitePath } from '@/lib/site-utils';
 import { createPublicSiteClient, type PublicSiteRequestOptions } from '@/lib/public-site-fetch';
 
-const globalForPublicSite = globalThis as typeof globalThis & {
-  __taskinPublicSiteClient?: ReturnType<typeof createPublicSiteClient>;
-};
-
-const defaultPublicSiteClient =
-  globalForPublicSite.__taskinPublicSiteClient ??
-  (globalForPublicSite.__taskinPublicSiteClient = createPublicSiteClient());
+const defaultPublicSiteClient = createPublicSiteClient();
 
 export function resetPublicSiteCache() {
   defaultPublicSiteClient.clearCache();

@@ -9,15 +9,10 @@ const PRIVATE_PREFIX_RE =
 
 const ASSET_EXTENSION_RE = /\.[a-z0-9]{1,12}$/i;
 
-const globalForPublicSite = globalThis as typeof globalThis & {
-  __taskinPublicSiteClient?: ReturnType<typeof createPublicSiteClient>;
-};
+const defaultAvailabilityClient = createPublicSiteClient();
 
-function getSharedClient() {
-  if (!globalForPublicSite.__taskinPublicSiteClient) {
-    globalForPublicSite.__taskinPublicSiteClient = createPublicSiteClient();
-  }
-  return globalForPublicSite.__taskinPublicSiteClient;
+export function resetPublicSiteAvailabilityCache() {
+  defaultAvailabilityClient.clearCache();
 }
 
 export function resolvePublicSiteApiPath(pathname: string): string | null {
@@ -49,7 +44,7 @@ export type PublicSiteAvailability =
 
 export async function checkPublicSiteAvailability(
   pathname: string,
-  client = getSharedClient(),
+  client = defaultAvailabilityClient,
 ): Promise<PublicSiteAvailability> {
   const apiPath = resolvePublicSiteApiPath(pathname);
   if (!apiPath) return { available: true };

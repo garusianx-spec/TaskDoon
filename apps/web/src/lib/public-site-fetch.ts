@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import pathModule from 'node:path';
+
 export type PublicSiteUnavailableReason = 'rate_limited' | 'timeout' | 'http_error' | 'network_error';
 
 export class PublicSiteUnavailableError extends Error {
@@ -22,6 +27,7 @@ export interface PublicSiteClientOptions {
   cooldownOnRateLimitMs?: number;
   timeoutMs?: number;
   maxEntries?: number;
+  cacheDir?: string | null;
   fetcher?: typeof fetch;
   now?: () => number;
 }
@@ -44,6 +50,7 @@ const MIN_RATE_LIMIT_COOLDOWN_MS = 1_000;
 const MAX_RATE_LIMIT_COOLDOWN_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_ENTRIES = 500;
+const DEFAULT_CACHE_DIR = pathModule.join(os.tmpdir(), 'taskin-public-site-cache');
 
 function parseRetryAfterMs(headerValue: string | null, nowMs: number, fallbackMs: number): number {
   if (!headerValue) return fallbackMs;
@@ -80,10 +87,76 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
   const fetcher: typeof fetch = options.fetcher ?? ((input, init) => globalThis.fetch(input, init));
   const now = options.now ?? (() => Date.now());
+  const diskCacheDir =
+    options.cacheDir === undefined
+      ? options.fetcher || options.now
+        ? null
+        : DEFAULT_CACHE_DIR
+      : options.cacheDir;
+  const originHash = createHash('sha256').update(apiOrigin).digest('hex').slice(0, 12);
+  let tempCounter = 0;
 
   const cache = new Map<string, CacheEntry<unknown>>();
   const inFlight = new Map<string, Promise<unknown>>();
   let rateLimitedUntil = 0;
+
+  function diskEntryPath(path: string): string | null {
+    if (!diskCacheDir) return null;
+    const keyHash = createHash('sha256').update(`${apiOrigin}:${path}`).digest('hex');
+    return pathModule.join(diskCacheDir, `${keyHash}.json`);
+  }
+
+  function diskRateLimitPath(): string | null {
+    if (!diskCacheDir) return null;
+    return pathModule.join(diskCacheDir, `_rate_limit_${originHash}.json`);
+  }
+
+  function writeJsonAtomic(filePath: string | null, data: unknown) {
+    if (!filePath || !diskCacheDir) return;
+    try {
+      fs.mkdirSync(diskCacheDir, { recursive: true });
+      const tmpPath = `${filePath}.${process.pid}.${++tempCounter}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(data), 'utf8');
+      fs.renameSync(tmpPath, filePath);
+    } catch {
+      /* Disk backing is best-effort; in-memory cache still serves this context. */
+    }
+  }
+
+  function readDiskEntry<T>(path: string, nowMs: number): CacheEntry<T> | undefined {
+    const filePath = diskEntryPath(path);
+    if (!filePath) return undefined;
+    try {
+      const raw = fs.readFileSync(filePath, 'utf8');
+      const parsed = JSON.parse(raw) as CacheEntry<T>;
+      if (
+        parsed &&
+        typeof parsed.freshUntil === 'number' &&
+        typeof parsed.staleUntil === 'number' &&
+        nowMs < parsed.staleUntil
+      ) {
+        return parsed;
+      }
+    } catch {
+      /* Missing or unreadable disk cache entry. */
+    }
+    return undefined;
+  }
+
+  function readEffectiveRateLimitUntil(nowMs: number): number {
+    const filePath = diskRateLimitPath();
+    if (!filePath) return rateLimitedUntil;
+    try {
+      const raw = fs.readFileSync(filePath, 'utf8');
+      const parsed = JSON.parse(raw) as { until?: unknown };
+      if (typeof parsed.until === 'number' && parsed.until > nowMs) {
+        rateLimitedUntil = Math.max(rateLimitedUntil, parsed.until);
+      }
+    } catch {
+      /* No active disk rate-limit record. */
+    }
+    return rateLimitedUntil;
+  }
 
   function setCacheEntry<T>(path: string, entry: CacheEntry<T>) {
     if (cache.has(path)) cache.delete(path);
@@ -92,11 +165,13 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
       if (oldestKey !== undefined) cache.delete(oldestKey);
     }
     cache.set(path, entry);
+    writeJsonAtomic(diskEntryPath(path), entry);
   }
 
   function resolveFromStale<T>(path: string, nowMs: number, error: PublicSiteUnavailableError): T | null {
-    const existing = cache.get(path) as CacheEntry<T> | undefined;
+    const existing = (cache.get(path) as CacheEntry<T> | undefined) ?? readDiskEntry<T>(path, nowMs);
     if (existing && nowMs < existing.staleUntil) {
+      cache.set(path, existing);
       return existing.value;
     }
     throw error;
@@ -104,8 +179,9 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
 
   async function fetchFromUpstream<T>(path: string): Promise<T | null> {
     const startMs = now();
-    if (startMs < rateLimitedUntil) {
-      const remainingSeconds = Math.max(1, Math.ceil((rateLimitedUntil - startMs) / 1000));
+    const activeRateLimitUntil = readEffectiveRateLimitUntil(startMs);
+    if (startMs < activeRateLimitUntil) {
+      const remainingSeconds = Math.max(1, Math.ceil((activeRateLimitUntil - startMs) / 1000));
       return resolveFromStale(
         path,
         startMs,
@@ -145,6 +221,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     if (response.status === 429) {
       const retryMs = parseRetryAfterMs(response.headers.get('retry-after'), doneMs, cooldownOnRateLimitMs);
       rateLimitedUntil = Math.max(rateLimitedUntil, doneMs + retryMs);
+      writeJsonAtomic(diskRateLimitPath(), { until: rateLimitedUntil });
       return resolveFromStale(
         path,
         doneMs,
@@ -181,6 +258,12 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
       return cached.value;
     }
 
+    const diskCached = readDiskEntry<T>(path, nowMs);
+    if (diskCached && nowMs < diskCached.freshUntil) {
+      cache.set(path, diskCached);
+      return diskCached.value;
+    }
+
     let flight = inFlight.get(path) as Promise<T | null> | undefined;
     if (!flight) {
       flight = fetchFromUpstream<T>(path).finally(() => {
@@ -203,6 +286,17 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     cache.clear();
     inFlight.clear();
     rateLimitedUntil = 0;
+    if (diskCacheDir) {
+      try {
+        for (const entry of fs.readdirSync(diskCacheDir)) {
+          if (entry.endsWith('.json')) {
+            fs.rmSync(pathModule.join(diskCacheDir, entry), { force: true });
+          }
+        }
+      } catch {
+        /* Ignore cleanup errors if cacheDir does not exist yet. */
+      }
+    }
   }
 
   return {

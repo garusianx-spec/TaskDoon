@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { PublishedSiteDocument } from '@taskin/contracts';
@@ -21,8 +24,12 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
-import { PublicSiteUnavailableError } from '@/lib/public-site-fetch';
-import { checkPublicSiteAvailability, resolvePublicSiteApiPath } from '@/lib/public-site-availability';
+import { createPublicSiteClient, PublicSiteUnavailableError } from '@/lib/public-site-fetch';
+import {
+  checkPublicSiteAvailability,
+  resetPublicSiteAvailabilityCache,
+  resolvePublicSiteApiPath,
+} from '@/lib/public-site-availability';
 import {
   getSiteDocument,
   getSiteDocuments,
@@ -60,6 +67,7 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
 
   beforeEach(() => {
     resetPublicSiteCache();
+    resetPublicSiteAvailabilityCache();
   });
 
   afterEach(() => {
@@ -156,6 +164,7 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
 
     // Cold timeout -> 503 with Retry-After: 10 and Cache-Control: no-store
     resetPublicSiteCache();
+    resetPublicSiteAvailabilityCache();
     globalThis.fetch = vi.fn(async () => {
       throw new DOMException('The operation timed out', 'TimeoutError');
     }) as unknown as typeof fetch;
@@ -239,5 +248,80 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
     expect(staleMeta.title).toEqual({ absolute: 'تعرفه‌ها | تسک‌دون' });
     const element = await MarketingPage({ params });
     expect(element).toBeTruthy();
+  });
+
+  it('shares cache and rate-limit cooldown across separate Proxy and SSR clients without globalThis', async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-xctx-'));
+    let nowMs = Date.parse('2026-12-05T16:00:00.000Z');
+    let rateLimited = false;
+    const pricingDoc = makePricingDoc();
+
+    const fetcher = vi.fn(async () => {
+      if (rateLimited) {
+        return new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '8' },
+        });
+      }
+      return new Response(JSON.stringify(pricingDoc), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const proxyClient = createPublicSiteClient({
+        cacheDir,
+        freshTtlMs: 1000,
+        staleTtlMs: 60_000,
+        fetcher,
+        now: () => nowMs,
+      });
+      const ssrClient = createPublicSiteClient({
+        cacheDir,
+        freshTtlMs: 1000,
+        staleTtlMs: 60_000,
+        fetcher,
+        now: () => nowMs,
+      });
+
+      const availability = await checkPublicSiteAvailability('/pricing', proxyClient);
+      expect(availability).toEqual({ available: true });
+      const ssrDoc = await ssrClient.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+      expect(ssrDoc?.slug).toBe('pricing');
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      // Expire fresh TTL and trigger 429: Proxy hits upstream once and resolves stale; SSR reads stale from disk.
+      nowMs += 2000;
+      rateLimited = true;
+      const staleAvailability = await checkPublicSiteAvailability('/pricing', proxyClient);
+      expect(staleAvailability).toEqual({ available: true });
+      const staleSsrDoc = await ssrClient.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+      expect(staleSsrDoc?.slug).toBe('pricing');
+      expect(fetcher).toHaveBeenCalledTimes(2);
+
+      // Cold 429 in Proxy persists cooldown to cacheDir so a fresh SSR client respects it with 0 extra fetches.
+      proxyClient.clearCache();
+      const freshSsrClient = createPublicSiteClient({
+        cacheDir,
+        freshTtlMs: 1000,
+        staleTtlMs: 60_000,
+        fetcher,
+        now: () => nowMs,
+      });
+      const coldAvailability = await checkPublicSiteAvailability('/pricing', proxyClient);
+      expect(coldAvailability).toEqual({
+        available: false,
+        retryAfterSeconds: 8,
+        reason: 'rate_limited',
+      });
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      await expect(freshSsrClient.publicSiteFetch('/pages/pricing')).rejects.toBeInstanceOf(
+        PublicSiteUnavailableError,
+      );
+      expect(fetcher).toHaveBeenCalledTimes(3);
+    } finally {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
   });
 });
