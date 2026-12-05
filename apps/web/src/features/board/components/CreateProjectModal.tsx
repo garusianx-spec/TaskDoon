@@ -172,7 +172,6 @@ export function CreateProjectModal({
                   setSubmitError(null);
                 }}
                 onBlur={() => setNameTouched(true)}
-                onFocus={() => setNameTouched(false)}
                 placeholder="مثلاً: بازطراحی اپلیکیشن موبایل"
                 error={nameError}
                 maxLength={80}
