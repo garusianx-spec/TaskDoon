@@ -164,7 +164,7 @@ try {
   await photoPicker.setInputFiles({
     name: 'large.png',
     mimeType: 'image/png',
-    buffer: Buffer.alloc(1024 * 1024 + 1),
+    buffer: Buffer.alloc(15 * 1024 * 1024 + 1),
   });
   check(
     await visible(owner.getByRole('alert').filter({ hasText: 'حجم تصویر نباید بیشتر' })),
@@ -174,6 +174,7 @@ try {
   const loadedPhoto = () =>
     eventually(() => profileImage().evaluate((img) => img.complete && img.naturalWidth > 0));
   await photoPicker.setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: avatarPhoto });
+  await owner.getByRole('button', { name: 'تأیید و بارگذاری', exact: true }).click();
   check(
     (await visible(owner.getByText('عکس پروفایل به‌روز شد.'))) && (await loadedPhoto()),
     'profile photo saves through the real API and loads from object storage',
@@ -188,6 +189,7 @@ try {
   );
   photoPicker = owner.locator('main input[type=file]');
   await photoPicker.setInputFiles({ name: 'avatar-mobile.png', mimeType: 'image/png', buffer: avatarPhoto });
+  await owner.getByRole('button', { name: 'تأیید و بارگذاری', exact: true }).click();
   check(
     (await visible(owner.getByText('عکس پروفایل به‌روز شد.'))) && (await loadedPhoto()),
     'the mobile picker replaces the stored profile photo',
@@ -213,6 +215,7 @@ try {
     (await dialog.getByLabel('کلید پروژه').inputValue()) === 'P1',
     'a Persian project name gets the key P1',
   );
+  await dialog.getByRole('button', { name: 'مرحله بعد: انتخاب الگوی بورد' }).click();
   await dialog.getByRole('button', { name: 'ایجاد پروژه' }).click();
   await owner.waitForURL('**/tasks');
   const tree = owner.getByRole('navigation', { name: 'درخت پروژه‌ها' });
@@ -1060,6 +1063,7 @@ try {
     await quickCreate(owner, 'پروژه جدید');
     dialog = owner.getByRole('dialog', { name: 'پروژه جدید' });
     await dialog.getByLabel('نام پروژه').fill(`پروژه ${index}`);
+    await dialog.getByRole('button', { name: 'مرحله بعد: انتخاب الگوی بورد' }).click();
     await dialog.getByRole('button', { name: 'ایجاد پروژه' }).click();
     await dialog.waitFor({ state: 'detached' });
   }

@@ -570,6 +570,8 @@ users.platform_admin_role text
 users.platform_admin_status text not null default 'ACTIVE'::text
 users.security_version integer not null default 1
 users.status user_status not null default 'active'::user_status
+users.theme_accent text
+users.theme_mode text
 users.time_zone text not null default 'Asia/Tehran'::text
 users.updated_at timestamp with time zone not null default now()
 workflows.created_at timestamp with time zone not null default now()
@@ -1314,6 +1316,8 @@ users users_platform_admin_status: CHECK ((platform_admin_status = ANY (ARRAY['A
 users users_platform_admin_status_not_null: NOT NULL platform_admin_status
 users users_security_version_not_null: NOT NULL security_version
 users users_status_not_null: NOT NULL status
+users users_theme_accent: CHECK (((theme_accent IS NULL) OR (theme_accent = ANY (ARRAY['indigo'::text, 'teal'::text, 'violet'::text, 'rose'::text, 'amber'::text, 'ocean'::text]))))
+users users_theme_mode: CHECK (((theme_mode IS NULL) OR (theme_mode = ANY (ARRAY['system'::text, 'light'::text, 'dark'::text]))))
 users users_time_zone_not_null: NOT NULL time_zone
 users users_updated_at_not_null: NOT NULL updated_at
 workflows workflows_created_at_not_null: NOT NULL created_at

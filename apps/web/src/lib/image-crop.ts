@@ -6,6 +6,7 @@ export const MIN_CROP_ZOOM = 1;
 export const MAX_CROP_ZOOM = 3;
 export const CROP_ZOOM_STEP = 0.15;
 export const MAX_CROP_BYTES = 1024 * 1024;
+export const MAX_CROP_SOURCE_BYTES = 15 * 1024 * 1024;
 
 export interface CropDimensions {
   readonly naturalWidth: number;
@@ -80,6 +81,7 @@ export function cropSourceError(file: File): string | undefined {
     return 'فقط تصویر PNG، JPEG یا WebP پذیرفته می‌شود.';
   }
   if (file.size === 0) return 'فایل تصویر خالی است.';
+  if (file.size > MAX_CROP_SOURCE_BYTES) return 'حجم تصویر نباید بیشتر از ۱۵ مگابایت باشد.';
   return undefined;
 }
 

@@ -117,7 +117,8 @@ try {
   check(requests.length === 0, 'public homepage does not initialize authentication or tenant data');
   const faqs = await (await fetch(`${base}/api/v1/public/site/faqs`)).json();
   check(
-    faqs.length > 0 && (await visible(page.getByRole('button', { name: faqs[0].title }))),
+    faqs.length > 0 &&
+      (await visible(page.locator('.marketing-faq-trigger').filter({ hasText: faqs[0].title }))),
     'actual published FAQ documents render on the homepage',
   );
   const seal = page.locator('a[href^="https://trustseal.enamad.ir/"]');
