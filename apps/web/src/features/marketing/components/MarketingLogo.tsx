@@ -21,7 +21,9 @@ export function MarketingLogo({
       width={230}
       height={32}
       className={
-        compact ? 'h-6 w-auto max-w-[156px] object-contain sm:h-[26px]' : 'h-8 w-auto max-w-[190px] object-contain'
+        compact
+          ? 'h-6 w-auto max-w-[156px] object-contain sm:h-[26px]'
+          : 'h-8 w-auto max-w-[190px] object-contain'
       }
       unoptimized
     />
