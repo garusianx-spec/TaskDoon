@@ -104,7 +104,10 @@ export function ProductJourney({ animate = false }: { animate?: boolean }) {
               <strong>{label}</strong>
               <small>{description}</small>
             </span>
-            <ArrowLeftIcon className="journey-arrow" size={18} />
+            <ArrowLeftIcon
+              className={`journey-arrow ${step === index ? motionStyles.journeyArrowActive : ''}`}
+              size={18}
+            />
           </button>
         ))}
       </div>

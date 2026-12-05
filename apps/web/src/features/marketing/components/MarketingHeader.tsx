@@ -9,6 +9,7 @@ import { MoonIcon, SunIcon } from '@/components/icons';
 import { IconButton } from '@/components/ui/IconButton';
 import { trackCtaClick } from '@/lib/analytics';
 import { cn } from '@/lib/utils';
+import motionStyles from './HomeMotion.module.css';
 
 export function MarketingHeader({
   links,
@@ -40,10 +41,16 @@ export function MarketingHeader({
   }, [pathname]);
   return (
     <header
-      className={cn('marketing-header', {
-        'is-scrolled': scrolled,
-        'marketing-header--pricing': pathname === '/pricing',
-      })}
+      className={cn(
+        'marketing-header',
+        motionStyles.stickyHeader,
+        scrolled && motionStyles.stickyHeaderScrolled,
+        scrolled && pathname === '/pricing' && motionStyles.stickyHeaderDark,
+        {
+          'is-scrolled': scrolled,
+          'marketing-header--pricing': pathname === '/pricing',
+        },
+      )}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           setOpen(false);
@@ -53,7 +60,7 @@ export function MarketingHeader({
     >
       <div className="marketing-container marketing-header-inner">
         <SiteLink href="/" className="marketing-brand" aria-label={`${siteName}، صفحه اصلی`}>
-          <MarketingLogo name={siteName} value={logo} />
+          <MarketingLogo name={siteName} value={logo} compact />
         </SiteLink>
         <nav className="marketing-desktop-nav" aria-label="ناوبری اصلی">
           {links.map((link, i) => (
