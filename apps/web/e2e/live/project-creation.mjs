@@ -94,6 +94,7 @@ async function verifyFreshProjectCreation(page, { projectName, guestName, runId,
       submitted: response.request().postDataJSON(),
       created: await response.json(),
     }));
+  await dialog.getByRole('button', { name: 'مرحله بعد: انتخاب الگوی بورد', exact: true }).click();
   await dialog.getByRole('button', { name: 'ایجاد پروژه', exact: true }).click();
   const custom = await departmentCreated;
   const { submitted, created } = await projectCreated;
@@ -150,8 +151,8 @@ async function verifyFreshProjectCreation(page, { projectName, guestName, runId,
   await projectEntry.click();
   const board = page.getByRole('application', { name: 'بورد کانبان وظایف', exact: true });
   check(
-    await eventually(async () => (await board.getByRole('region', { name: /^ستون / }).count()) === 4),
-    'the multidepartment project generates the four standard board columns',
+    await eventually(async () => (await board.getByRole('region', { name: /^ستون / }).count()) === 3),
+    'the multidepartment project generates the three standard board columns',
   );
   await page.getByRole('button', { name: 'وظیفه جدید', exact: true }).click();
   const taskComposer = page.getByRole('dialog', { name: 'تعریف وظیفه جدید', exact: true });
