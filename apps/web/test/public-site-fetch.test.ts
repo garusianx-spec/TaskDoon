@@ -113,6 +113,7 @@ describe('public-site-fetch cache, coalescing, and 429/timeout fallback', () => 
       apiOrigin: 'http://api.local',
       freshTtlMs: 1_000,
       staleTtlMs: 60_000,
+      cooldownOnErrorMs: 0,
       fetcher,
       now: () => clock,
     });
@@ -150,6 +151,7 @@ describe('public-site-fetch cache, coalescing, and 429/timeout fallback', () => 
       apiOrigin: 'http://api.local',
       freshTtlMs: 1_000,
       staleTtlMs: 60_000,
+      cooldownOnErrorMs: 0,
       fetcher,
       now: () => clock,
     });
@@ -245,5 +247,52 @@ describe('public-site-fetch cache, coalescing, and 429/timeout fallback', () => 
     );
     expect(serverHits).toBe(3);
     expect(burst3.every((item) => item?.title === 'پلن‌های تسک‌دون')).toBe(true);
+  });
+
+  it('applies short cooldown on cold timeout and 5xx before retrying upstream', async () => {
+    let clock = 5_000;
+    const timeoutErr = new DOMException('The operation timed out', 'TimeoutError');
+    const fetcher = vi
+      .fn()
+      .mockRejectedValueOnce(timeoutErr)
+      .mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
+      .mockResolvedValueOnce(jsonResponse({ slug: 'pricing', recovered: true })) as unknown as typeof fetch;
+
+    const client = createPublicSiteClient({
+      apiOrigin: 'http://api.local',
+      cooldownOnErrorMs: 5_000,
+      fetcher,
+      now: () => clock,
+    });
+
+    await expect(client.publicSiteFetch('/pages/pricing')).rejects.toMatchObject({
+      status: 504,
+      reason: 'timeout',
+      retryAfterSeconds: 5,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    // Within 5s error cooldown, second cold request must not hit upstream.
+    clock += 2_000;
+    await expect(client.publicSiteFetch('/pages/pricing')).rejects.toMatchObject({
+      status: 504,
+      reason: 'timeout',
+      retryAfterSeconds: 3,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    // After cooldown expires, upstream is retried (returns 502 -> enters cooldown again).
+    clock += 4_000;
+    await expect(client.publicSiteFetch('/pages/pricing')).rejects.toMatchObject({
+      status: 502,
+      reason: 'http_error',
+      retryAfterSeconds: 5,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+
+    // After 502 cooldown expires, upstream recovers.
+    clock += 6_000;
+    expect(await client.publicSiteFetch('/pages/pricing')).toEqual({ slug: 'pricing', recovered: true });
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 });

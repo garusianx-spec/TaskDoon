@@ -25,6 +25,7 @@ export interface PublicSiteClientOptions {
   notFoundTtlMs?: number;
   staleTtlMs?: number;
   cooldownOnRateLimitMs?: number;
+  cooldownOnErrorMs?: number;
   timeoutMs?: number;
   maxEntries?: number;
   cacheDir?: string | null;
@@ -46,11 +47,26 @@ const DEFAULT_FRESH_TTL_MS = 15_000;
 const DEFAULT_NOT_FOUND_TTL_MS = 5_000;
 const DEFAULT_STALE_TTL_MS = 600_000;
 const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 15_000;
+const DEFAULT_ERROR_COOLDOWN_MS = 10_000;
 const MIN_RATE_LIMIT_COOLDOWN_MS = 1_000;
 const MAX_RATE_LIMIT_COOLDOWN_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_ENTRIES = 500;
-const DEFAULT_CACHE_DIR = pathModule.join(os.tmpdir(), 'taskin-public-site-cache');
+const LOCK_POLL_INTERVAL_MS = 15;
+const MAX_LOCK_WAIT_MS = 2_000;
+
+function resolveDefaultCacheDir(): string {
+  const configured = process.env.PUBLIC_SITE_CACHE_DIR?.trim();
+  if (configured) return configured;
+  const uid = typeof process.getuid === 'function' ? String(process.getuid()) : 'user';
+  return pathModule.join(os.tmpdir(), `taskin-public-site-cache-${uid}`);
+}
+
+interface CooldownRecord {
+  until: number;
+  status: number;
+  reason: PublicSiteUnavailableReason;
+}
 
 function parseRetryAfterMs(headerValue: string | null, nowMs: number, fallbackMs: number): number {
   if (!headerValue) return fallbackMs;
@@ -83,40 +99,71 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   const notFoundTtlMs = options.notFoundTtlMs ?? DEFAULT_NOT_FOUND_TTL_MS;
   const staleTtlMs = options.staleTtlMs ?? DEFAULT_STALE_TTL_MS;
   const cooldownOnRateLimitMs = options.cooldownOnRateLimitMs ?? DEFAULT_RATE_LIMIT_COOLDOWN_MS;
+  const cooldownOnErrorMs = options.cooldownOnErrorMs ?? DEFAULT_ERROR_COOLDOWN_MS;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
   const fetcher: typeof fetch = options.fetcher ?? ((input, init) => globalThis.fetch(input, init));
   const now = options.now ?? (() => Date.now());
-  const diskCacheDir =
+  const configuredCacheDir =
     options.cacheDir === undefined
       ? options.fetcher || options.now
         ? null
-        : DEFAULT_CACHE_DIR
+        : resolveDefaultCacheDir()
       : options.cacheDir;
   const originHash = createHash('sha256').update(apiOrigin).digest('hex').slice(0, 12);
   let tempCounter = 0;
 
   const cache = new Map<string, CacheEntry<unknown>>();
   const inFlight = new Map<string, Promise<unknown>>();
-  let rateLimitedUntil = 0;
+  let cooldownState: CooldownRecord = { until: 0, status: 429, reason: 'rate_limited' };
 
-  function diskEntryPath(path: string): string | null {
-    if (!diskCacheDir) return null;
-    const keyHash = createHash('sha256').update(`${apiOrigin}:${path}`).digest('hex');
-    return pathModule.join(diskCacheDir, `${keyHash}.json`);
+  function ensureSafeDiskCacheDir(): string | null {
+    if (!configuredCacheDir) return null;
+    try {
+      fs.mkdirSync(configuredCacheDir, { recursive: true, mode: 0o700 });
+      const stat = fs.lstatSync(configuredCacheDir);
+      if (stat.isSymbolicLink() || !stat.isDirectory()) return null;
+      if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) {
+        return null;
+      }
+      if ((stat.mode & 0o077) !== 0) {
+        fs.chmodSync(configuredCacheDir, 0o700);
+        const recheck = fs.lstatSync(configuredCacheDir);
+        if ((recheck.mode & 0o077) !== 0) return null;
+      }
+      return configuredCacheDir;
+    } catch {
+      return null;
+    }
   }
 
-  function diskRateLimitPath(): string | null {
-    if (!diskCacheDir) return null;
-    return pathModule.join(diskCacheDir, `_rate_limit_${originHash}.json`);
+  function keyHashForPath(path: string): string {
+    return createHash('sha256').update(`${apiOrigin}:${path}`).digest('hex');
+  }
+
+  function diskEntryPath(path: string): string | null {
+    const dir = ensureSafeDiskCacheDir();
+    if (!dir) return null;
+    return pathModule.join(dir, `${keyHashForPath(path)}.json`);
+  }
+
+  function diskLockPath(path: string): string | null {
+    const dir = ensureSafeDiskCacheDir();
+    if (!dir) return null;
+    return pathModule.join(dir, `${keyHashForPath(path)}.lock`);
+  }
+
+  function diskCooldownPath(): string | null {
+    const dir = ensureSafeDiskCacheDir();
+    if (!dir) return null;
+    return pathModule.join(dir, `_cooldown_${originHash}.json`);
   }
 
   function writeJsonAtomic(filePath: string | null, data: unknown) {
-    if (!filePath || !diskCacheDir) return;
+    if (!filePath) return;
     try {
-      fs.mkdirSync(diskCacheDir, { recursive: true });
       const tmpPath = `${filePath}.${process.pid}.${++tempCounter}.tmp`;
-      fs.writeFileSync(tmpPath, JSON.stringify(data), 'utf8');
+      fs.writeFileSync(tmpPath, JSON.stringify(data), { encoding: 'utf8', mode: 0o600 });
       fs.renameSync(tmpPath, filePath);
     } catch {
       /* Disk backing is best-effort; in-memory cache still serves this context. */
@@ -143,19 +190,36 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     return undefined;
   }
 
-  function readEffectiveRateLimitUntil(nowMs: number): number {
-    const filePath = diskRateLimitPath();
-    if (!filePath) return rateLimitedUntil;
+  function readEffectiveCooldown(nowMs: number): CooldownRecord {
+    const filePath = diskCooldownPath();
+    if (!filePath) return cooldownState;
     try {
       const raw = fs.readFileSync(filePath, 'utf8');
-      const parsed = JSON.parse(raw) as { until?: unknown };
-      if (typeof parsed.until === 'number' && parsed.until > nowMs) {
-        rateLimitedUntil = Math.max(rateLimitedUntil, parsed.until);
+      const parsed = JSON.parse(raw) as Partial<CooldownRecord>;
+      if (
+        typeof parsed.until === 'number' &&
+        parsed.until > nowMs &&
+        parsed.until > cooldownState.until &&
+        typeof parsed.status === 'number' &&
+        typeof parsed.reason === 'string'
+      ) {
+        cooldownState = {
+          until: parsed.until,
+          status: parsed.status,
+          reason: parsed.reason as PublicSiteUnavailableReason,
+        };
       }
     } catch {
-      /* No active disk rate-limit record. */
+      /* No active disk cooldown record. */
     }
-    return rateLimitedUntil;
+    return cooldownState;
+  }
+
+  function recordCooldown(until: number, status: number, reason: PublicSiteUnavailableReason) {
+    if (until > cooldownState.until) {
+      cooldownState = { until, status, reason };
+      writeJsonAtomic(diskCooldownPath(), cooldownState);
+    }
   }
 
   function setCacheEntry<T>(path: string, entry: CacheEntry<T>) {
@@ -177,75 +241,151 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     throw error;
   }
 
+  function tryAcquireLock(lockPath: string): boolean {
+    try {
+      const fd = fs.openSync(lockPath, 'wx', 0o600);
+      fs.closeSync(fd);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        try {
+          const stat = fs.lstatSync(lockPath);
+          if (Date.now() - stat.mtimeMs > timeoutMs + 2_000) {
+            fs.rmSync(lockPath, { force: true });
+            const fd = fs.openSync(lockPath, 'wx', 0o600);
+            fs.closeSync(fd);
+            return true;
+          }
+        } catch {
+          /* Lock released or stale cleanup raced; caller will wait or retry. */
+        }
+      }
+      return false;
+    }
+  }
+
   async function fetchFromUpstream<T>(path: string): Promise<T | null> {
     const startMs = now();
-    const activeRateLimitUntil = readEffectiveRateLimitUntil(startMs);
-    if (startMs < activeRateLimitUntil) {
-      const remainingSeconds = Math.max(1, Math.ceil((activeRateLimitUntil - startMs) / 1000));
+    const activeCooldown = readEffectiveCooldown(startMs);
+    if (startMs < activeCooldown.until) {
+      const remainingSeconds = Math.max(1, Math.ceil((activeCooldown.until - startMs) / 1000));
       return resolveFromStale(
         path,
         startMs,
         new PublicSiteUnavailableError(
-          429,
-          'rate_limited',
+          activeCooldown.status,
+          activeCooldown.reason,
           remainingSeconds,
-          'Public site API is in rate-limit cooldown',
+          `Public site API is in ${activeCooldown.reason} cooldown`,
         ),
       );
     }
 
-    let response: Response;
+    const lockPath = diskLockPath(path);
+    let ownsLock = false;
+    if (lockPath) {
+      ownsLock = tryAcquireLock(lockPath);
+      if (!ownsLock) {
+        const deadline = Date.now() + Math.min(timeoutMs, MAX_LOCK_WAIT_MS);
+        while (Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_INTERVAL_MS));
+          const pollNow = now();
+          const freshFromDisk = readDiskEntry<T>(path, pollNow);
+          if (freshFromDisk && pollNow < freshFromDisk.freshUntil) {
+            cache.set(path, freshFromDisk);
+            return freshFromDisk.value;
+          }
+          const pollCooldown = readEffectiveCooldown(pollNow);
+          if (pollNow < pollCooldown.until) {
+            const remainingSeconds = Math.max(1, Math.ceil((pollCooldown.until - pollNow) / 1000));
+            return resolveFromStale(
+              path,
+              pollNow,
+              new PublicSiteUnavailableError(
+                pollCooldown.status,
+                pollCooldown.reason,
+                remainingSeconds,
+                `Public site API is in ${pollCooldown.reason} cooldown`,
+              ),
+            );
+          }
+          if (tryAcquireLock(lockPath)) {
+            ownsLock = true;
+            break;
+          }
+        }
+      }
+    }
+
     try {
-      response = await fetcher(`${apiOrigin}/api/v1/public/site${path}`, {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(timeoutMs),
-        headers: { Accept: 'application/json' },
-      });
-    } catch (error) {
-      const errTime = now();
-      const reason: PublicSiteUnavailableReason = isTimeoutError(error) ? 'timeout' : 'network_error';
-      const status = reason === 'timeout' ? 504 : 503;
-      return resolveFromStale(path, errTime, new PublicSiteUnavailableError(status, reason, 10));
-    }
+      let response: Response;
+      try {
+        response = await fetcher(`${apiOrigin}/api/v1/public/site${path}`, {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(timeoutMs),
+          headers: { Accept: 'application/json' },
+        });
+      } catch (error) {
+        const errTime = now();
+        const reason: PublicSiteUnavailableReason = isTimeoutError(error) ? 'timeout' : 'network_error';
+        const status = reason === 'timeout' ? 504 : 503;
+        const retrySeconds = Math.max(1, Math.ceil(cooldownOnErrorMs / 1000));
+        if (cooldownOnErrorMs > 0) {
+          recordCooldown(errTime + cooldownOnErrorMs, status, reason);
+        }
+        return resolveFromStale(path, errTime, new PublicSiteUnavailableError(status, reason, retrySeconds));
+      }
 
-    const doneMs = now();
-    if (response.status === 404) {
+      const doneMs = now();
+      if (response.status === 404) {
+        setCacheEntry<T>(path, {
+          value: null,
+          freshUntil: doneMs + notFoundTtlMs,
+          staleUntil: doneMs + notFoundTtlMs,
+        });
+        return null;
+      }
+
+      if (response.status === 429) {
+        const retryMs = parseRetryAfterMs(response.headers.get('retry-after'), doneMs, cooldownOnRateLimitMs);
+        recordCooldown(doneMs + retryMs, 429, 'rate_limited');
+        return resolveFromStale(
+          path,
+          doneMs,
+          new PublicSiteUnavailableError(429, 'rate_limited', Math.max(1, Math.ceil(retryMs / 1000))),
+        );
+      }
+
+      if (!response.ok) {
+        const retrySeconds = Math.max(1, Math.ceil(cooldownOnErrorMs / 1000));
+        if (cooldownOnErrorMs > 0) {
+          recordCooldown(doneMs + cooldownOnErrorMs, response.status, 'http_error');
+        }
+        return resolveFromStale(
+          path,
+          doneMs,
+          new PublicSiteUnavailableError(response.status, 'http_error', retrySeconds),
+        );
+      }
+
+      // Nest/Express may serialize a missing nullable lookup as an empty 200 response.
+      const body = await response.text();
+      const parsed = body.trim() ? (JSON.parse(body) as T) : null;
       setCacheEntry<T>(path, {
-        value: null,
-        freshUntil: doneMs + notFoundTtlMs,
-        staleUntil: doneMs + notFoundTtlMs,
+        value: parsed,
+        freshUntil: doneMs + freshTtlMs,
+        staleUntil: doneMs + staleTtlMs,
       });
-      return null;
+      return parsed;
+    } finally {
+      if (ownsLock && lockPath) {
+        try {
+          fs.rmSync(lockPath, { force: true });
+        } catch {
+          /* Ignore lock cleanup error. */
+        }
+      }
     }
-
-    if (response.status === 429) {
-      const retryMs = parseRetryAfterMs(response.headers.get('retry-after'), doneMs, cooldownOnRateLimitMs);
-      rateLimitedUntil = Math.max(rateLimitedUntil, doneMs + retryMs);
-      writeJsonAtomic(diskRateLimitPath(), { until: rateLimitedUntil });
-      return resolveFromStale(
-        path,
-        doneMs,
-        new PublicSiteUnavailableError(429, 'rate_limited', Math.max(1, Math.ceil(retryMs / 1000))),
-      );
-    }
-
-    if (!response.ok) {
-      return resolveFromStale(
-        path,
-        doneMs,
-        new PublicSiteUnavailableError(response.status, 'http_error', 10),
-      );
-    }
-
-    // Nest/Express may serialize a missing nullable lookup as an empty 200 response.
-    const body = await response.text();
-    const parsed = body.trim() ? (JSON.parse(body) as T) : null;
-    setCacheEntry<T>(path, {
-      value: parsed,
-      freshUntil: doneMs + freshTtlMs,
-      staleUntil: doneMs + staleTtlMs,
-    });
-    return parsed;
   }
 
   async function publicSiteFetch<T>(
@@ -285,12 +425,13 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   function clearCache() {
     cache.clear();
     inFlight.clear();
-    rateLimitedUntil = 0;
-    if (diskCacheDir) {
+    cooldownState = { until: 0, status: 429, reason: 'rate_limited' };
+    const safeDir = ensureSafeDiskCacheDir();
+    if (safeDir) {
       try {
-        for (const entry of fs.readdirSync(diskCacheDir)) {
-          if (entry.endsWith('.json')) {
-            fs.rmSync(pathModule.join(diskCacheDir, entry), { force: true });
+        for (const entry of fs.readdirSync(/*turbopackIgnore: true*/ safeDir)) {
+          if (entry.endsWith('.json') || entry.endsWith('.lock')) {
+            fs.rmSync(pathModule.join(/*turbopackIgnore: true*/ safeDir, entry), { force: true });
           }
         }
       } catch {

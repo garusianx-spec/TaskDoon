@@ -324,4 +324,65 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
       fs.rmSync(cacheDir, { recursive: true, force: true });
     }
   });
+
+  it('coalesces concurrent cold misses across independent clients sharing cacheDir via lockfile', async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-lock-'));
+    const pricingDoc = makePricingDoc();
+    let releaseFetch!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseFetch = resolve;
+    });
+
+    const fetcher = vi.fn(async () => {
+      await gate;
+      return new Response(JSON.stringify(pricingDoc), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const clientA = createPublicSiteClient({ cacheDir, fetcher });
+      const clientB = createPublicSiteClient({ cacheDir, fetcher });
+
+      const pendingA = clientA.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+      const pendingB = clientB.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+
+      // Allow clientB to hit the lockfile wait loop before releasing the single upstream fetch.
+      await new Promise((resolve) => setTimeout(resolve, 45));
+      releaseFetch();
+
+      const [resA, resB] = await Promise.all([pendingA, pendingB]);
+      expect(resA?.slug).toBe('pricing');
+      expect(resB?.slug).toBe('pricing');
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses symlinked cacheDir and falls back safely to in-memory cache', async () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-sym-'));
+    const realTarget = path.join(baseDir, 'target');
+    const symlinkDir = path.join(baseDir, 'link');
+    fs.mkdirSync(realTarget, { mode: 0o700 });
+    fs.symlinkSync(realTarget, symlinkDir);
+
+    const pricingDoc = makePricingDoc();
+    const fetcher = vi.fn(async () => {
+      return new Response(JSON.stringify(pricingDoc), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const client = createPublicSiteClient({ cacheDir: symlinkDir, fetcher });
+      const doc = await client.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+      expect(doc?.slug).toBe('pricing');
+      expect(fs.readdirSync(realTarget)).toEqual([]);
+    } finally {
+      fs.rmSync(baseDir, { recursive: true, force: true });
+    }
+  });
 });
