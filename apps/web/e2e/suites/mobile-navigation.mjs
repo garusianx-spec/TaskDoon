@@ -321,7 +321,7 @@ try {
   watchConsole(desktop);
   await desktop.goto(`${base}/more/workspace`, { waitUntil: 'networkidle' });
   check(
-    !(await main(desktop).getByRole('radiogroup', { name: 'حالت نمایش' }).isVisible()) &&
+    (await visible(main(desktop).getByRole('radiogroup', { name: 'حالت نمایش' }))) &&
       (await visible(desktop.getByRole('button', { name: 'پوسته و رنگ سازمان' }))),
     'desktop keeps the theme control in its navigation rail',
   );

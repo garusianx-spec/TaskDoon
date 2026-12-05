@@ -1,12 +1,4 @@
--- Per-user theme mode and accent palette preferences (additive, nullable).
-alter table users
-  add column if not exists theme_mode text,
-  add column if not exists theme_accent text;
-
-alter table users
-  drop constraint if exists users_theme_mode,
-  add constraint users_theme_mode check (theme_mode is null or theme_mode in ('system', 'light', 'dark'));
-
-alter table users
-  drop constraint if exists users_theme_accent,
-  add constraint users_theme_accent check (theme_accent is null or theme_accent in ('indigo', 'teal', 'violet', 'rose', 'amber', 'ocean'));
+ALTER TABLE "users" ADD COLUMN "theme_mode" text;--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN "theme_accent" text;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_theme_mode" CHECK ("users"."theme_mode" is null or "users"."theme_mode" in ('system', 'light', 'dark'));--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_theme_accent" CHECK ("users"."theme_accent" is null or "users"."theme_accent" in ('indigo', 'teal', 'violet', 'rose', 'amber', 'ocean'));

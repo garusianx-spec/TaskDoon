@@ -12,6 +12,7 @@ try {
   const form = page.getByRole('dialog', { name: 'پروژه جدید', exact: true });
   const title = 'پروژه حافظه سازمانی';
   await form.getByLabel('نام پروژه').fill(title);
+  await form.getByRole('button', { name: 'مرحله بعد: انتخاب الگوی بورد', exact: true }).click();
   await form.getByRole('button', { name: 'ایجاد پروژه', exact: true }).click();
   await form.waitFor({ state: 'hidden' });
   await rail.getByRole('link', { name: 'گفتگوها', exact: true }).click();
