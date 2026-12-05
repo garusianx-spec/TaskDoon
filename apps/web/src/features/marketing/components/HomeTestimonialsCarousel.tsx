@@ -15,6 +15,7 @@ function initialsFor(name: string): string {
 
 export function HomeTestimonialsCarousel({ items, animate }: { items: SiteItem[]; animate: boolean }) {
   const [isMobile, setIsMobile] = useState(false);
+  const [activeSlide, setActiveSlide] = useState(1);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 899px)');
@@ -31,6 +32,16 @@ export function HomeTestimonialsCarousel({ items, animate }: { items: SiteItem[]
     visible: isMobile ? 1 : 3,
     direction: 'rtl',
   });
+
+  useEffect(() => {
+    if (!api) return;
+    const onSelect = () => setActiveSlide(api.selectedScrollSnap() + 1);
+    onSelect();
+    api.on('select', onSelect);
+    return () => {
+      api.off('select', onSelect);
+    };
+  }, [api]);
 
   const faCount = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
 
@@ -97,9 +108,9 @@ export function HomeTestimonialsCarousel({ items, animate }: { items: SiteItem[]
             <CarouselDots className={styles.carouselDots} />
             <CarouselCounter
               className={styles.carouselCounter}
-              format={(current, count) => (
+              format={(_current, count) => (
                 <>
-                  <span>{current}</span>
+                  <span>{faCount(activeSlide)}</span>
                   <span> از </span>
                   <span>{faCount(count)}</span>
                 </>

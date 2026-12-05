@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { toPersianDigits } from '@taskin/jalali';
 import { TEAM_PACKAGE_CATALOG, TEAM_PACKAGE_SEATS, type PublishedSiteDocument } from '@taskin/contracts';
 import { workspaceRoutes } from '@/lib/workspace-navigation';
 import { asText, siteLinks } from '@/lib/site-utils';
@@ -19,12 +20,13 @@ function strings(value: unknown): string[] {
 }
 
 function price(value: unknown): string {
-  if (typeof value === 'number') return value === 0 ? 'رایگان' : new Intl.NumberFormat('fa-IR').format(value);
-  return asText(value, 'استعلام قیمت');
+  if (typeof value === 'number')
+    return value === 0 ? 'رایگان' : toPersianDigits(new Intl.NumberFormat('fa-IR').format(value));
+  return toPersianDigits(asText(value, 'استعلام قیمت'));
 }
 
 function faNumber(value: number): string {
-  return new Intl.NumberFormat('fa-IR').format(value);
+  return toPersianDigits(new Intl.NumberFormat('fa-IR').format(value));
 }
 
 export const TEAM_TIERS = TEAM_PACKAGE_SEATS.map((users) => {

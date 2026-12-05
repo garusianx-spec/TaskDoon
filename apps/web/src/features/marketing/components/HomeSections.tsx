@@ -50,7 +50,9 @@ function Actions({
 }) {
   return (
     <div className="home-actions-wrap">
-      <div className={`marketing-actions home-actions ${animate ? motionStyles.cta : ''}`}>
+      <div
+        className={`marketing-actions home-actions ${isHero ? motionStyles.heroActions : ''} ${animate ? motionStyles.cta : ''}`}
+      >
         {section.cta && (
           <SiteLink
             href={section.cta.href === '/feed' ? '/feed?intent=signup' : section.cta.href}
@@ -74,7 +76,7 @@ function Actions({
         )}
       </div>
       {isHero && (
-        <div className="home-microcopy">
+        <div className={`home-microcopy ${motionStyles.heroMicrocopy}`}>
           <span>شروع فوری در ۳۰ ثانیه</span>
           <span className="home-microcopy-dot" aria-hidden="true">
             •
@@ -362,15 +364,28 @@ export function HomeSection({
                             {item.media ? (
                               <Media media={item.media} />
                             ) : logoSrc ? (
-                              <img
-                                src={logoSrc}
-                                alt={copy === 1 ? '' : item.title}
-                                className={`${motionStyles.logoImage} ${
-                                  item.id === 'divar' ? motionStyles.logoImageSquare : ''
-                                }`}
-                                loading="lazy"
-                                decoding="async"
-                              />
+                              item.id === 'torob' ? (
+                                <span className={motionStyles.logoWithLabel}>
+                                  <img
+                                    src={logoSrc}
+                                    alt={copy === 1 ? '' : item.title}
+                                    className={`${motionStyles.logoImage} ${motionStyles.logoImageMark}`}
+                                    loading="eager"
+                                    decoding="async"
+                                  />
+                                  <span className={motionStyles.logoWordmark}>ترب</span>
+                                </span>
+                              ) : (
+                                <img
+                                  src={logoSrc}
+                                  alt={copy === 1 ? '' : item.title}
+                                  className={`${motionStyles.logoImage} ${
+                                    item.id === 'divar' ? motionStyles.logoImageSquare : ''
+                                  }`}
+                                  loading="eager"
+                                  decoding="async"
+                                />
+                              )
                             ) : (
                               <span>{item.title}</span>
                             )}
@@ -445,7 +460,7 @@ export function HomeSection({
           <Heading section={section} />
           <Actions section={section} animate={isHome} />
         </div>
-        <div className="home-articles">
+        <div className={`home-articles ${motionStyles.homeArticles}`}>
           {articles.map((article, index) => (
             <HomeEntrance enabled={isHome} key={article.id} index={index}>
               {article.kind === 'article' ? (
