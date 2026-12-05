@@ -67,12 +67,38 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
     vi.restoreAllMocks();
   });
 
-  it('maps public routes to API paths and skips private/app prefixes', () => {
+  it('maps public routes to API paths and skips private/app prefixes and static assets', () => {
     expect(resolvePublicSiteApiPath('/')).toBe('/pages/home');
     expect(resolvePublicSiteApiPath('/pricing')).toBe('/pages/pricing');
     expect(resolvePublicSiteApiPath('/blog/post-1')).toBe('/documents/article/post-1');
     expect(resolvePublicSiteApiPath('/tasks')).toBeNull();
     expect(resolvePublicSiteApiPath('/api/health')).toBeNull();
+    expect(resolvePublicSiteApiPath('/marketing/feed.png')).toBeNull();
+    expect(resolvePublicSiteApiPath('/fonts/vazirmatn.woff2')).toBeNull();
+    expect(resolvePublicSiteApiPath('/custom-asset.webp')).toBeNull();
+  });
+
+  it('never fetches upstream or rewrites /marketing/feed.png on 429 while /pricing still returns 503', async () => {
+    const fetchSpy = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '7' },
+        }),
+    );
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    const assetRes = await proxy(new NextRequest('https://taskdoone.ir/marketing/feed.png'));
+    expect(assetRes.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    const pricingRes = await proxy(new NextRequest('https://taskdoone.ir/pricing'));
+    const rewriteUrl = pricingRes.headers.get('x-middleware-rewrite');
+    expect(rewriteUrl).toBe('https://taskdoone.ir/api/public-unavailable?retryAfter=7');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    const unavailableRes = await getUnavailableResponse(new NextRequest(rewriteUrl!));
+    expect(unavailableRes.status).toBe(503);
   });
 
   it('throws typed PublicSiteUnavailableError on cold 429/timeout for getSitePage/getSiteDocument instead of false 404', async () => {

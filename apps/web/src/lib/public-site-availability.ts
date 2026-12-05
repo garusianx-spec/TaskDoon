@@ -5,7 +5,9 @@ import {
 } from '@/lib/public-site-fetch';
 
 const PRIVATE_PREFIX_RE =
-  /^\/(admin|api|feed|tasks|projects|chats|notes|calendar|directory|settings|more|invite|signed-out|reset-password|_next|health|favicon\.ico|icon\.svg|apple-icon\.png|robots\.txt|sitemap\.xml)(\/|$)/;
+  /^\/(admin|api|feed|tasks|projects|chats|notes|calendar|directory|settings|more|invite|signed-out|reset-password|_next|health|marketing|fonts)(\/|$)/;
+
+const ASSET_EXTENSION_RE = /\.[a-z0-9]{1,12}$/i;
 
 const globalForPublicSite = globalThis as typeof globalThis & {
   __taskinPublicSiteClient?: ReturnType<typeof createPublicSiteClient>;
@@ -21,6 +23,7 @@ function getSharedClient() {
 export function resolvePublicSiteApiPath(pathname: string): string | null {
   if (!pathname || PRIVATE_PREFIX_RE.test(pathname)) return null;
   const clean = pathname.replace(/\/+$/, '') || '/';
+  if (ASSET_EXTENSION_RE.test(clean)) return null;
   if (clean === '/') return '/pages/home';
   if (clean === '/blog') return '/pages/blog';
   if (clean === '/help') return '/pages/help';

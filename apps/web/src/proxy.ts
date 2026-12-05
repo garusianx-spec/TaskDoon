@@ -18,6 +18,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!api|_next|admin|feed|tasks|projects|chats|notes|calendar|directory|settings|more|invite|signed-out|reset-password|health|favicon\\.ico|icon\\.svg|apple-icon\\.png|robots\\.txt|sitemap\\.xml).*)',
+    '/((?!api|_next|admin|feed|tasks|projects|chats|notes|calendar|directory|settings|more|invite|signed-out|reset-password|health|marketing|fonts|.*\\..*).*)',
   ],
 };
