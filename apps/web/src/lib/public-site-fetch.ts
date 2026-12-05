@@ -158,11 +158,39 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     return pathModule.join(dir, `_cooldown_${originHash}.json`);
   }
 
+  function readSafeJsonFile(filePath: string): string | null {
+    try {
+      const stat = fs.lstatSync(filePath);
+      if (stat.isSymbolicLink() || !stat.isFile()) return null;
+      if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) return null;
+      const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+      const fd = fs.openSync(filePath, flags);
+      try {
+        return fs.readFileSync(fd, 'utf8');
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch {
+      return null;
+    }
+  }
+
   function writeJsonAtomic(filePath: string | null, data: unknown) {
     if (!filePath) return;
     try {
       const tmpPath = `${filePath}.${process.pid}.${++tempCounter}.tmp`;
-      fs.writeFileSync(tmpPath, JSON.stringify(data), { encoding: 'utf8', mode: 0o600 });
+      const flags =
+        fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0);
+      const fd = fs.openSync(tmpPath, flags, 0o600);
+      try {
+        fs.writeFileSync(fd, JSON.stringify(data), 'utf8');
+      } finally {
+        fs.closeSync(fd);
+      }
+      if (!ensureSafeDiskCacheDir()) {
+        fs.rmSync(tmpPath, { force: true });
+        return;
+      }
       fs.renameSync(tmpPath, filePath);
     } catch {
       /* Disk backing is best-effort; in-memory cache still serves this context. */
@@ -173,7 +201,8 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     const filePath = diskEntryPath(path);
     if (!filePath) return undefined;
     try {
-      const raw = fs.readFileSync(filePath, 'utf8');
+      const raw = readSafeJsonFile(filePath);
+      if (!raw) return undefined;
       const parsed = JSON.parse(raw) as CacheEntry<T>;
       if (
         parsed &&
@@ -193,7 +222,8 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     const filePath = diskCooldownPath();
     if (!filePath) return cooldownState;
     try {
-      const raw = fs.readFileSync(filePath, 'utf8');
+      const raw = readSafeJsonFile(filePath);
+      if (!raw) return cooldownState;
       const parsed = JSON.parse(raw) as Partial<CooldownRecord>;
       if (
         typeof parsed.until === 'number' &&
@@ -243,20 +273,41 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   function tryAcquireLock(lockPath: string): boolean {
     try {
       const fd = fs.openSync(lockPath, 'wx', 0o600);
-      fs.closeSync(fd);
+      try {
+        fs.writeFileSync(fd, String(process.pid), 'utf8');
+      } finally {
+        fs.closeSync(fd);
+      }
       return true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        const reapPath = `${lockPath}.reap`;
         try {
           const stat = fs.lstatSync(lockPath);
-          if (Date.now() - stat.mtimeMs > timeoutMs + 2_000) {
+          if (Date.now() - stat.mtimeMs <= timeoutMs + 2_000) {
+            return false;
+          }
+          // Serialize stale-lock eviction across concurrent waiters via an atomic reaper lock.
+          const reapFd = fs.openSync(reapPath, 'wx', 0o600);
+          fs.closeSync(reapFd);
+          try {
+            const recheck = fs.lstatSync(lockPath);
+            if (Date.now() - recheck.mtimeMs <= timeoutMs + 2_000) {
+              return false;
+            }
             fs.rmSync(lockPath, { force: true });
             const fd = fs.openSync(lockPath, 'wx', 0o600);
-            fs.closeSync(fd);
+            try {
+              fs.writeFileSync(fd, String(process.pid), 'utf8');
+            } finally {
+              fs.closeSync(fd);
+            }
             return true;
+          } finally {
+            fs.rmSync(reapPath, { force: true });
           }
         } catch {
-          /* Lock released or stale cleanup raced; caller will wait or retry. */
+          /* Another waiter holds the reaper lock or lock state changed; keep polling. */
         }
       }
       return false;

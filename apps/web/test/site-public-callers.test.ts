@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -445,6 +448,105 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
       expect(fs.readdirSync(realTarget)).toEqual([]);
     } finally {
       fs.rmSync(baseDir, { recursive: true, force: true });
+    }
+  });
+
+  it('atomically evicts a stale lock across concurrent waiters with only 1 upstream fetch', async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-stale-lock-'));
+    const pricingDoc = makePricingDoc();
+    const apiOrigin = 'http://localhost:4000';
+    const keyHash = createHash('sha256').update(`${apiOrigin}:/pages/pricing`).digest('hex');
+    const lockPath = path.join(cacheDir, `${keyHash}.lock`);
+    fs.writeFileSync(lockPath, '99999', { mode: 0o600 });
+    const oldTime = new Date(Date.now() - 10_000);
+    fs.utimesSync(lockPath, oldTime, oldTime);
+
+    const fetcher = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return new Response(JSON.stringify(pricingDoc), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const clients = Array.from({ length: 5 }, () =>
+        createPublicSiteClient({ apiOrigin, cacheDir, timeoutMs: 1_000, fetcher }),
+      );
+      const results = await Promise.all(
+        clients.map((client) => client.publicSiteFetch<PublishedSiteDocument>('/pages/pricing')),
+      );
+      expect(results.every((doc) => doc?.slug === 'pricing')).toBe(true);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    } finally {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it('coalesces cold misses across separate OS child processes against a real HTTP server', async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-mp-'));
+    const pricingDoc = makePricingDoc();
+    let serverHits = 0;
+    const server = http.createServer(async (req, res) => {
+      serverHits += 1;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      if (req.url === '/api/v1/public/site/pages/pricing') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(pricingDoc));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected TCP port');
+
+    const moduleUrl = new URL('../src/lib/public-site-fetch.ts', import.meta.url).href;
+    const childScript = `
+      import { createPublicSiteClient } from ${JSON.stringify(moduleUrl)};
+      const client = createPublicSiteClient({
+        apiOrigin: process.env.API_ORIGIN,
+        cacheDir: process.env.CACHE_DIR,
+      });
+      const doc = await client.publicSiteFetch('/pages/pricing');
+      process.stdout.write(JSON.stringify({ slug: doc?.slug ?? null }));
+    `;
+
+    try {
+      const runChild = () =>
+        new Promise<{ slug: string | null }>((resolve, reject) => {
+          const child = spawn(process.execPath, ['--input-type=module', '-e', childScript], {
+            env: {
+              ...process.env,
+              API_ORIGIN: `http://127.0.0.1:${address.port}`,
+              CACHE_DIR: cacheDir,
+            },
+            stdio: ['ignore', 'pipe', 'pipe'],
+          });
+          let out = '';
+          let err = '';
+          child.stdout.on('data', (chunk) => {
+            out += String(chunk);
+          });
+          child.stderr.on('data', (chunk) => {
+            err += String(chunk);
+          });
+          child.on('exit', (code) => {
+            if (code !== 0) {
+              reject(new Error(`Child exited with ${code}: ${err}`));
+              return;
+            }
+            resolve(JSON.parse(out) as { slug: string | null });
+          });
+        });
+
+      const results = await Promise.all([runChild(), runChild(), runChild()]);
+      expect(results).toEqual([{ slug: 'pricing' }, { slug: 'pricing' }, { slug: 'pricing' }]);
+      expect(serverHits).toBe(1);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      fs.rmSync(cacheDir, { recursive: true, force: true });
     }
   });
 });

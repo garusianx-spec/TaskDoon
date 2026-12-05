@@ -213,7 +213,7 @@ describe('public-site-fetch cache, coalescing, and 429/timeout fallback', () => 
       freshTtlMs: 500,
       staleTtlMs: 60_000,
       cooldownOnRateLimitMs: 1_000,
-      timeoutMs: 120,
+      timeoutMs: 500,
       now: () => clock,
     });
 
