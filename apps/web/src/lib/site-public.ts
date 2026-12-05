@@ -28,14 +28,18 @@ export async function getSiteDocuments(kind?: SiteDocumentKind): Promise<Publish
 }
 
 export async function getSitePage(slug: string): Promise<PublishedSiteDocument | null> {
-  return publicSiteFetch<PublishedSiteDocument>(`/pages/${encodeURIComponent(slug)}`);
+  return publicSiteFetch<PublishedSiteDocument>(`/pages/${encodeURIComponent(slug)}`, {
+    fallbackOnColdError: null,
+  });
 }
 
 export async function getSiteDocument(
   kind: SiteDocumentKind,
   slug: string,
 ): Promise<PublishedSiteDocument | null> {
-  return publicSiteFetch<PublishedSiteDocument>(`/documents/${kind}/${encodeURIComponent(slug)}`);
+  return publicSiteFetch<PublishedSiteDocument>(`/documents/${kind}/${encodeURIComponent(slug)}`, {
+    fallbackOnColdError: null,
+  });
 }
 
 export const getSiteSettings = cache(async () => {

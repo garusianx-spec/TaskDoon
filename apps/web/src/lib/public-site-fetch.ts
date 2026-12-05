@@ -76,7 +76,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   const cooldownOnRateLimitMs = options.cooldownOnRateLimitMs ?? DEFAULT_RATE_LIMIT_COOLDOWN_MS;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
-  const fetcher = options.fetcher ?? fetch;
+  const fetcher: typeof fetch = options.fetcher ?? ((input, init) => globalThis.fetch(input, init));
   const now = options.now ?? (() => Date.now());
 
   const cache = new Map<string, CacheEntry<unknown>>();
