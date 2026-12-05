@@ -3,12 +3,14 @@ export type PublicSiteUnavailableReason = 'rate_limited' | 'timeout' | 'http_err
 export class PublicSiteUnavailableError extends Error {
   readonly status: number;
   readonly reason: PublicSiteUnavailableReason;
+  readonly retryAfterSeconds: number;
 
-  constructor(status: number, reason: PublicSiteUnavailableReason, message?: string) {
+  constructor(status: number, reason: PublicSiteUnavailableReason, retryAfterSeconds = 15, message?: string) {
     super(message ?? `Public site content unavailable (${reason}, HTTP ${status})`);
     this.name = 'PublicSiteUnavailableError';
     this.status = status;
     this.reason = reason;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -103,10 +105,16 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   async function fetchFromUpstream<T>(path: string): Promise<T | null> {
     const startMs = now();
     if (startMs < rateLimitedUntil) {
+      const remainingSeconds = Math.max(1, Math.ceil((rateLimitedUntil - startMs) / 1000));
       return resolveFromStale(
         path,
         startMs,
-        new PublicSiteUnavailableError(429, 'rate_limited', 'Public site API is in rate-limit cooldown'),
+        new PublicSiteUnavailableError(
+          429,
+          'rate_limited',
+          remainingSeconds,
+          'Public site API is in rate-limit cooldown',
+        ),
       );
     }
 
@@ -121,7 +129,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
       const errTime = now();
       const reason: PublicSiteUnavailableReason = isTimeoutError(error) ? 'timeout' : 'network_error';
       const status = reason === 'timeout' ? 504 : 503;
-      return resolveFromStale(path, errTime, new PublicSiteUnavailableError(status, reason));
+      return resolveFromStale(path, errTime, new PublicSiteUnavailableError(status, reason, 10));
     }
 
     const doneMs = now();
@@ -137,11 +145,19 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     if (response.status === 429) {
       const retryMs = parseRetryAfterMs(response.headers.get('retry-after'), doneMs, cooldownOnRateLimitMs);
       rateLimitedUntil = Math.max(rateLimitedUntil, doneMs + retryMs);
-      return resolveFromStale(path, doneMs, new PublicSiteUnavailableError(429, 'rate_limited'));
+      return resolveFromStale(
+        path,
+        doneMs,
+        new PublicSiteUnavailableError(429, 'rate_limited', Math.max(1, Math.ceil(retryMs / 1000))),
+      );
     }
 
     if (!response.ok) {
-      return resolveFromStale(path, doneMs, new PublicSiteUnavailableError(response.status, 'http_error'));
+      return resolveFromStale(
+        path,
+        doneMs,
+        new PublicSiteUnavailableError(response.status, 'http_error', 10),
+      );
     }
 
     // Nest/Express may serialize a missing nullable lookup as an empty 200 response.

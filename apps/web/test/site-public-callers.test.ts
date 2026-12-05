@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 import type { PublishedSiteDocument } from '@taskin/contracts';
 
 const notFoundError = Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' });
@@ -20,6 +21,8 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+import { PublicSiteUnavailableError } from '@/lib/public-site-fetch';
+import { checkPublicSiteAvailability, resolvePublicSiteApiPath } from '@/lib/public-site-availability';
 import {
   getSiteDocument,
   getSiteDocuments,
@@ -29,6 +32,8 @@ import {
 } from '@/lib/site-public';
 import { resolveSiteDocument } from '@/lib/site-route';
 import MarketingPage, { generateMetadata } from '@/app/(marketing)/[...slug]/page';
+import { GET as getUnavailableResponse } from '@/app/api/public-unavailable/route';
+import { proxy } from '@/proxy';
 
 function makePricingDoc(): PublishedSiteDocument {
   return {
@@ -50,7 +55,7 @@ function makePricingDoc(): PublishedSiteDocument {
   };
 }
 
-describe('site-public callers and /pricing route cold 429/timeout regression', () => {
+describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pricing', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
@@ -62,48 +67,99 @@ describe('site-public callers and /pricing route cold 429/timeout regression', (
     vi.restoreAllMocks();
   });
 
-  it('getSitePage, getSiteDocument, getSiteDocuments, and getSiteSettings return safe fallbacks on cold 429', async () => {
+  it('maps public routes to API paths and skips private/app prefixes', () => {
+    expect(resolvePublicSiteApiPath('/')).toBe('/pages/home');
+    expect(resolvePublicSiteApiPath('/pricing')).toBe('/pages/pricing');
+    expect(resolvePublicSiteApiPath('/blog/post-1')).toBe('/documents/article/post-1');
+    expect(resolvePublicSiteApiPath('/tasks')).toBeNull();
+    expect(resolvePublicSiteApiPath('/api/health')).toBeNull();
+  });
+
+  it('throws typed PublicSiteUnavailableError on cold 429/timeout for getSitePage/getSiteDocument instead of false 404', async () => {
     globalThis.fetch = vi.fn(
       async () =>
         new Response(JSON.stringify({ message: 'Too Many Requests' }), {
           status: 429,
-          headers: { 'Content-Type': 'application/json', 'Retry-After': '5' },
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '7' },
         }),
     ) as unknown as typeof fetch;
 
-    await expect(getSitePage('pricing')).resolves.toBeNull();
-    await expect(getSiteDocument('article', 'intro')).resolves.toBeNull();
+    await expect(getSitePage('pricing')).rejects.toMatchObject({
+      name: 'PublicSiteUnavailableError',
+      status: 429,
+      reason: 'rate_limited',
+      retryAfterSeconds: 7,
+    });
+    await expect(getSiteDocument('article', 'intro')).rejects.toBeInstanceOf(PublicSiteUnavailableError);
     await expect(getSiteDocuments()).resolves.toEqual([]);
     await expect(getSiteSettings()).resolves.toEqual({});
-  });
 
-  it('getSitePage and getSiteDocument return null instead of throwing 500 on cold timeout', async () => {
+    resetPublicSiteCache();
     globalThis.fetch = vi.fn(async () => {
       throw new DOMException('The operation timed out', 'TimeoutError');
     }) as unknown as typeof fetch;
 
-    await expect(getSitePage('pricing')).resolves.toBeNull();
-    await expect(getSiteDocument('feature', 'boards')).resolves.toBeNull();
+    await expect(getSitePage('pricing')).rejects.toMatchObject({
+      name: 'PublicSiteUnavailableError',
+      status: 504,
+      reason: 'timeout',
+      retryAfterSeconds: 10,
+    });
   });
 
-  it('app/(marketing)/[...slug]/page.tsx does not throw 500 on cold 429 for /pricing', async () => {
+  it('proxy + /api/public-unavailable returns HTTP 503 with Retry-After and Cache-Control: no-store on cold 429 and timeout', async () => {
     globalThis.fetch = vi.fn(
       async () =>
         new Response(JSON.stringify({ message: 'Too Many Requests' }), {
           status: 429,
-          headers: { 'Content-Type': 'application/json', 'Retry-After': '5' },
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '7' },
         }),
     ) as unknown as typeof fetch;
 
-    const params = Promise.resolve({ slug: ['pricing'] });
-    const metadata = await generateMetadata({ params });
-    expect(metadata).toMatchObject({ title: 'صفحه پیدا نشد', robots: { index: false, follow: false } });
+    const proxyRes = await proxy(new NextRequest('https://taskdoone.ir/pricing'));
+    const rewriteUrl = proxyRes.headers.get('x-middleware-rewrite');
+    expect(rewriteUrl).toBe('https://taskdoone.ir/api/public-unavailable?retryAfter=7');
 
-    await expect(resolveSiteDocument('page', 'pricing')).rejects.toBe(notFoundError);
-    await expect(MarketingPage({ params })).rejects.toBe(notFoundError);
+    const unavailableRes = await getUnavailableResponse(new NextRequest(rewriteUrl!));
+    expect(unavailableRes.status).toBe(503);
+    expect(unavailableRes.headers.get('retry-after')).toBe('7');
+    expect(unavailableRes.headers.get('cache-control')).toBe('no-store');
+    expect(unavailableRes.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    const html = await unavailableRes.text();
+    expect(html).toContain('محتوای این صفحه موقتاً در دسترس نیست');
+
+    // Cold timeout -> 503 with Retry-After: 10 and Cache-Control: no-store
+    resetPublicSiteCache();
+    globalThis.fetch = vi.fn(async () => {
+      throw new DOMException('The operation timed out', 'TimeoutError');
+    }) as unknown as typeof fetch;
+
+    const timeoutProxyRes = await proxy(new NextRequest('https://taskdoone.ir/pricing'));
+    const timeoutRewrite = timeoutProxyRes.headers.get('x-middleware-rewrite');
+    expect(timeoutRewrite).toBe('https://taskdoone.ir/api/public-unavailable?retryAfter=10');
+
+    const timeoutUnavailable = await getUnavailableResponse(new NextRequest(timeoutRewrite!));
+    expect(timeoutUnavailable.status).toBe(503);
+    expect(timeoutUnavailable.headers.get('retry-after')).toBe('10');
+    expect(timeoutUnavailable.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('app/(marketing)/[...slug]/page.tsx serves warm stale /pricing 200 content when API later returns 429', async () => {
+  it('preserves real HTTP 404 for non-existent slugs', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 404 })) as unknown as typeof fetch;
+
+    const availability = await checkPublicSiteAvailability('/does-not-exist');
+    expect(availability).toEqual({ available: true });
+
+    const proxyRes = await proxy(new NextRequest('https://taskdoone.ir/does-not-exist'));
+    expect(proxyRes.headers.get('x-middleware-rewrite')).toBeNull();
+
+    await expect(resolveSiteDocument('page', 'does-not-exist')).rejects.toBe(notFoundError);
+    await expect(MarketingPage({ params: Promise.resolve({ slug: ['does-not-exist'] }) })).rejects.toBe(
+      notFoundError,
+    );
+  });
+
+  it('serves warm stale /pricing 200 content when API later returns 429', async () => {
     let nowMs = Date.parse('2026-12-05T15:00:00.000Z');
     vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
 
@@ -149,6 +205,9 @@ describe('site-public callers and /pricing route cold 429/timeout regression', (
     // Expire fresh TTL (15s) and simulate upstream 429.
     nowMs += 16_000;
     rateLimited = true;
+
+    const proxyRes = await proxy(new NextRequest('https://taskdoone.ir/pricing'));
+    expect(proxyRes.headers.get('x-middleware-rewrite')).toBeNull();
 
     const staleMeta = await generateMetadata({ params });
     expect(staleMeta.title).toEqual({ absolute: 'تعرفه‌ها | تسک‌دون' });

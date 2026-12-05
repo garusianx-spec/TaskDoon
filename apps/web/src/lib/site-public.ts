@@ -5,7 +5,13 @@ import type { PublishedSiteDocument, SiteDocumentKind } from '@taskin/contracts'
 import { asText, siteHref, sitePath } from '@/lib/site-utils';
 import { createPublicSiteClient, type PublicSiteRequestOptions } from '@/lib/public-site-fetch';
 
-const defaultPublicSiteClient = createPublicSiteClient();
+const globalForPublicSite = globalThis as typeof globalThis & {
+  __taskinPublicSiteClient?: ReturnType<typeof createPublicSiteClient>;
+};
+
+const defaultPublicSiteClient =
+  globalForPublicSite.__taskinPublicSiteClient ??
+  (globalForPublicSite.__taskinPublicSiteClient = createPublicSiteClient());
 
 export function resetPublicSiteCache() {
   defaultPublicSiteClient.clearCache();
@@ -28,18 +34,14 @@ export async function getSiteDocuments(kind?: SiteDocumentKind): Promise<Publish
 }
 
 export async function getSitePage(slug: string): Promise<PublishedSiteDocument | null> {
-  return publicSiteFetch<PublishedSiteDocument>(`/pages/${encodeURIComponent(slug)}`, {
-    fallbackOnColdError: null,
-  });
+  return publicSiteFetch<PublishedSiteDocument>(`/pages/${encodeURIComponent(slug)}`);
 }
 
 export async function getSiteDocument(
   kind: SiteDocumentKind,
   slug: string,
 ): Promise<PublishedSiteDocument | null> {
-  return publicSiteFetch<PublishedSiteDocument>(`/documents/${kind}/${encodeURIComponent(slug)}`, {
-    fallbackOnColdError: null,
-  });
+  return publicSiteFetch<PublishedSiteDocument>(`/documents/${kind}/${encodeURIComponent(slug)}`);
 }
 
 export const getSiteSettings = cache(async () => {
