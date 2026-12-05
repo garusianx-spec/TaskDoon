@@ -98,8 +98,19 @@ export function themeConfigFromUser(user: Pick<MeUser, 'themeMode' | 'themeAccen
 
 /** Syncs localStorage and mounted ThemeProvider from the signed-in user's server profile. */
 export function syncThemeFromUser(user: Pick<MeUser, 'themeMode' | 'themeAccent'>): ThemeConfig {
-  const next = themeConfigFromUser(user);
+  const hasServerPreference = isThemeMode(user.themeMode) || isAccentId(user.themeAccent);
+  let next = themeConfigFromUser(user);
   if (typeof window !== 'undefined') {
+    if (!hasServerPreference) {
+      try {
+        const storedRaw = window.localStorage.getItem(THEME_STORAGE_KEY);
+        if (storedRaw !== null) {
+          next = parseThemeConfig(storedRaw);
+        }
+      } catch {
+        // Ignore storage errors in restricted browser modes.
+      }
+    }
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(next));
     } catch {

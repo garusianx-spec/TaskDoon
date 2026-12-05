@@ -16620,6 +16620,27 @@
           },
           "hasPassword": {
             "type": "boolean"
+          },
+          "themeMode": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "nullable": true
+          },
+          "themeAccent": {
+            "type": "string",
+            "enum": [
+              "indigo",
+              "teal",
+              "violet",
+              "rose",
+              "amber",
+              "ocean"
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -17063,6 +17084,27 @@
               "rose",
               "slate"
             ]
+          },
+          "themeMode": {
+            "type": "string",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "nullable": true
+          },
+          "themeAccent": {
+            "type": "string",
+            "enum": [
+              "indigo",
+              "teal",
+              "violet",
+              "rose",
+              "amber",
+              "ocean"
+            ],
+            "nullable": true
           },
           "avatarUploadKey": {
             "type": "string",
@@ -18262,6 +18304,41 @@
           "createdAt"
         ]
       },
+      "CreateProjectColumnDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "gray",
+              "blue",
+              "teal",
+              "green",
+              "amber",
+              "red",
+              "pink",
+              "violet"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "in-progress",
+              "review",
+              "done"
+            ]
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
       "CreateProjectDto": {
         "type": "object",
         "properties": {
@@ -18318,6 +18395,13 @@
             "items": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          "columns": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateProjectColumnDto"
             }
           }
         },
