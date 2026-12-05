@@ -9,15 +9,15 @@ export const categoryLabels: Record<SupportCategory, string> = {
 };
 const priorityStyles: Record<SupportPriority, { label: string; colors: string }> = {
   normal: { label: 'عادی', colors: 'bg-sunken text-fg-primary' },
-  high: { label: 'بالا', colors: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' },
-  urgent: { label: 'فوری', colors: 'bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200' },
+  high: { label: 'بالا', colors: 'bg-tag-amber-subtle text-tag-amber-ink' },
+  urgent: { label: 'فوری', colors: 'bg-tag-red-subtle text-tag-red-ink' },
 };
 const statusStyles: Record<SupportStatus, { label: string; colors: string }> = {
-  open: { label: 'باز', colors: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200' },
+  open: { label: 'باز', colors: 'bg-tag-blue-subtle text-tag-blue-ink' },
   reviewing: { label: 'در حال بررسی', colors: priorityStyles.high.colors },
   answered: {
     label: 'پاسخ‌داده‌شده',
-    colors: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
+    colors: 'bg-tag-green-subtle text-tag-green-ink',
   },
   closed: { label: 'بسته', colors: priorityStyles.normal.colors },
 };

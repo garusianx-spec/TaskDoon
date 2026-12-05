@@ -43,7 +43,7 @@ export function MessageActionSheet({
             type="button"
             aria-label={`واکنش ${label}`}
             onClick={() => onToggleReaction(message.id, emoji)}
-            className="flex aspect-square min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-sunken text-heading-sm leading-none transition-colors active:bg-active"
+            className="flex aspect-square min-h-11 min-w-11 items-center justify-center rounded-full bg-sunken text-heading-sm leading-none transition-colors active:bg-active"
           >
             <span aria-hidden="true">{emoji}</span>
           </button>
@@ -54,14 +54,14 @@ export function MessageActionSheet({
         <MenuItem
           icon={<ConvertToTaskIcon size={20} />}
           onSelect={() => onConvertToTask(message)}
-          className="min-h-[44px] bg-brand-subtle py-3 text-body font-semibold text-fg-brand hover:bg-brand-subtle-hover"
+          className="min-h-11 bg-brand-subtle py-3 text-body font-semibold text-fg-brand hover:bg-brand-subtle-hover"
         >
           تبدیل مستقیم به وظیفه
         </MenuItem>
         <MenuItem
           icon={<ReplyIcon size={20} />}
           onSelect={() => onReply(message.id)}
-          className="min-h-[44px] py-3"
+          className="min-h-11 py-3"
         >
           پاسخ به پیام
         </MenuItem>
@@ -71,11 +71,11 @@ export function MessageActionSheet({
             if (message.body.kind === 'text') void navigator.clipboard?.writeText(message.body.text);
             onClose();
           }}
-          className="min-h-[44px] py-3"
+          className="min-h-11 py-3"
         >
           کپی متن پیام
         </MenuItem>
-        <MenuItem icon={<PinIcon size={20} />} onSelect={onClose} className="min-h-[44px] py-3">
+        <MenuItem icon={<PinIcon size={20} />} onSelect={onClose} className="min-h-11 py-3">
           سنجاق کردن در گفتگو
         </MenuItem>
       </MenuList>

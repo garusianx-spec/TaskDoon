@@ -51,7 +51,7 @@ export async function CollectionPage({
                   {hasFaq && (
                     <SiteLink
                       href="/faq"
-                      className="marketing-button marketing-button-primary min-h-[44px] w-full sm:w-auto"
+                      className="marketing-button marketing-button-primary min-h-11 w-full sm:w-auto"
                     >
                       مشاهده پرسش‌های متداول
                     </SiteLink>
@@ -59,7 +59,7 @@ export async function CollectionPage({
                   {hasContact && (
                     <SiteLink
                       href="/contact"
-                      className="marketing-button marketing-button-secondary min-h-[44px] w-full sm:w-auto"
+                      className="marketing-button marketing-button-secondary min-h-11 w-full sm:w-auto"
                     >
                       ارتباط با پشتیبانی
                     </SiteLink>

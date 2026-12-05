@@ -35,7 +35,7 @@ export function ConversationHeader({
             icon={<ArrowBackwardIcon size={20} />}
             size="sm"
             onClick={onBack}
-            className="min-h-[44px] min-w-[44px] lg:hidden"
+            className="min-h-11 min-w-11 lg:hidden"
           />
         )}
 
@@ -45,7 +45,7 @@ export function ConversationHeader({
           onClick={onOpenDetails}
           aria-haspopup="dialog"
           aria-label={`${conversation.title} — نمایش جزئیات گفتگو`}
-          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-start transition-colors hover:bg-hover"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-start transition-colors hover:bg-hover"
         >
           {conversation.kind === 'channel' ? (
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-fg-secondary">
@@ -63,7 +63,7 @@ export function ConversationHeader({
           ) : (
             <AvatarStack members={members} max={3} size="sm" />
           )}
-          <span className="flex min-w-0 flex-col text-right">
+          <span className="flex min-w-0 flex-col text-start">
             <span className="truncate text-title-sm font-bold text-fg-primary">{conversation.title}</span>
             <span className="truncate text-micro text-fg-tertiary numeric">
               {conversation.kind === 'direct'
@@ -83,7 +83,7 @@ export function ConversationHeader({
               setSearchOpen((open) => !open);
               if (searchOpen) setInChatQuery('');
             }}
-            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
           />
         </Tooltip>
         <Tooltip content="جزئیات گفتگو" placement="bottom">
@@ -92,7 +92,7 @@ export function ConversationHeader({
             icon={<InfoCircleIcon size={20} />}
             size="sm"
             onClick={onOpenDetails}
-            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
           />
         </Tooltip>
       </div>
@@ -109,7 +109,7 @@ export function ConversationHeader({
             placeholder="جستجو میان پیام‌های این گفتگو…"
             iconStart={<SearchIcon size={18} />}
             containerClassName="flex-1"
-            className="text-right"
+            className="text-start"
           />
           {inChatQuery && (
             <Badge tone="brand" numeric>

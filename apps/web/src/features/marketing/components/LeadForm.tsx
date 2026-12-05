@@ -185,7 +185,7 @@ export function LeadForm({ kind = 'contact', jobId }: { kind?: SiteSubmissionKin
           error={fieldErrors.fullName}
           placeholder="مثلاً علی رضایی"
           autoComplete="name"
-          className="min-h-[44px]"
+          className="min-h-11"
           required
           minLength={2}
           maxLength={120}
@@ -198,7 +198,7 @@ export function LeadForm({ kind = 'contact', jobId }: { kind?: SiteSubmissionKin
           placeholder="name@company.ir"
           autoComplete="email"
           dir="ltr"
-          className="min-h-[44px]"
+          className="min-h-11"
           maxLength={254}
           required
         />
@@ -211,7 +211,7 @@ export function LeadForm({ kind = 'contact', jobId }: { kind?: SiteSubmissionKin
           placeholder="۰۹۱۲۳۴۵۶۷۸۹"
           autoComplete="tel"
           dir="ltr"
-          className="min-h-[44px]"
+          className="min-h-11"
           maxLength={32}
           pattern={String.raw`[+0-9۰-۹٠-٩\s\(\)\-]{7,32}`}
         />
@@ -222,7 +222,7 @@ export function LeadForm({ kind = 'contact', jobId }: { kind?: SiteSubmissionKin
             error={fieldErrors.company}
             placeholder="نام شرکت یا تیم شما"
             autoComplete="organization"
-            className="min-h-[44px]"
+            className="min-h-11"
             maxLength={200}
             required={kind === 'demo'}
           />
@@ -231,7 +231,7 @@ export function LeadForm({ kind = 'contact', jobId }: { kind?: SiteSubmissionKin
             label="موضوع"
             name="subject"
             placeholder="موضوع پیام شما"
-            className="min-h-[44px]"
+            className="min-h-11"
             maxLength={200}
           />
         )}
@@ -247,7 +247,7 @@ export function LeadForm({ kind = 'contact', jobId }: { kind?: SiteSubmissionKin
               defaultValue=""
               aria-invalid={fieldErrors.teamSize ? true : undefined}
               aria-describedby={fieldErrors.teamSize ? `${id}-team-error` : undefined}
-              className={`min-h-[44px] w-full rounded-lg border bg-surface px-3.5 py-2 text-body font-normal text-fg-primary shadow-xs transition-colors focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+              className={`min-h-11 w-full rounded-lg border bg-surface px-3.5 py-2 text-body font-normal text-fg-primary shadow-xs transition-colors focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                 fieldErrors.teamSize ? 'border-error-500' : 'border-primary'
               }`}
             >
@@ -282,7 +282,7 @@ export function LeadForm({ kind = 'contact', jobId }: { kind?: SiteSubmissionKin
         <label htmlFor={`${id}-website`}>وب‌سایت</label>
         <input id={`${id}-website`} name="website" tabIndex={-1} autoComplete="off" />
       </div>
-      <label className="marketing-consent flex min-h-[44px] cursor-pointer items-start gap-3 py-1 text-body-sm leading-relaxed text-fg-secondary">
+      <label className="marketing-consent flex min-h-11 cursor-pointer items-start gap-3 py-1 text-body-sm leading-relaxed text-fg-secondary">
         <input
           type="checkbox"
           name="consent"

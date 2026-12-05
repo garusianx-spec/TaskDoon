@@ -13,25 +13,19 @@ import {
 } from '@/features/board/lib/board-templates';
 
 const TONE_DOT_CLASS: Readonly<Record<TagTone, string>> = {
-  gray: 'bg-zinc-400',
-  blue: 'bg-blue-500',
-  teal: 'bg-teal-500',
-  green: 'bg-emerald-500',
-  amber: 'bg-amber-500',
-  red: 'bg-rose-500',
-  pink: 'bg-pink-500',
-  violet: 'bg-violet-500',
+  gray: 'bg-tag-gray',
+  blue: 'bg-tag-blue',
+  teal: 'bg-tag-teal',
+  green: 'bg-tag-green',
+  amber: 'bg-tag-amber',
+  red: 'bg-tag-red',
+  pink: 'bg-tag-pink',
+  violet: 'bg-tag-violet',
 };
 
 const TONE_BAR_CLASS: Readonly<Record<TagTone, string>> = {
-  gray: 'bg-zinc-400/70',
-  blue: 'bg-blue-500',
-  teal: 'bg-teal-500',
-  green: 'bg-emerald-500',
-  amber: 'bg-amber-500',
-  red: 'bg-rose-500',
-  pink: 'bg-pink-500',
-  violet: 'bg-violet-500',
+  ...TONE_DOT_CLASS,
+  gray: 'bg-tag-gray/70',
 };
 
 export interface ProjectBoardTemplateStepProps {
@@ -116,7 +110,7 @@ export function ProjectBoardTemplateStep({
                 disabled={saving}
                 onClick={() => onTemplateChange(option.id)}
                 onKeyDown={(event) => handleRadioKeyDown(event, index)}
-                className={`flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl border px-2 py-2 text-center text-caption font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+                className={`flex min-h-11 items-center justify-center whitespace-nowrap rounded-xl border px-2 py-2 text-center text-caption font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   selected
                     ? 'border-brand bg-brand-subtle text-fg-brand'
                     : 'border-secondary bg-surface text-fg-secondary hover:bg-hover'
@@ -218,7 +212,7 @@ export function ProjectBoardTemplateStep({
               <Button
                 type="button"
                 variant="secondary"
-                className="min-h-[44px] w-full sm:w-auto"
+                className="min-h-11 w-full sm:w-auto"
                 iconStart={<AddIcon size={16} />}
                 onClick={onAddCustomColumn}
                 disabled={saving}

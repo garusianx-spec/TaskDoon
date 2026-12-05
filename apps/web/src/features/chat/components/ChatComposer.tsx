@@ -121,7 +121,7 @@ export function ChatComposer({
             icon={<CloseIcon size={16} />}
             size="xs"
             onClick={onCancelReply}
-            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
           />
         </div>
       )}
@@ -135,7 +135,7 @@ export function ChatComposer({
               size="sm"
               onClick={() => setEmojiOpen((open) => !open)}
               aria-expanded={emojiOpen}
-              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+              className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
             />
           </Tooltip>
           {emojiOpen && (
@@ -166,7 +166,7 @@ export function ChatComposer({
             size="sm"
             onClick={() => fileRef.current?.click()}
             disabled={recording !== null}
-            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
           />
         </Tooltip>
         <input
@@ -208,7 +208,7 @@ export function ChatComposer({
               icon={<CloseIcon size={18} />}
               size="xs"
               onClick={recorder.cancel}
-              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+              className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
             />
           </div>
         )}
@@ -244,7 +244,7 @@ export function ChatComposer({
                 setFileError(null);
                 if (onVoice) void recorder.start();
               }}
-              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+              className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
             />
           </Tooltip>
         )}
@@ -259,7 +259,7 @@ export function ChatComposer({
               onClick={openScheduler}
               disabled={draft.trim().length === 0}
               className={cn(
-                'min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0',
+                'min-h-11 min-w-11 sm:min-h-0 sm:min-w-0',
                 draft.trim().length === 0 && 'opacity-50',
               )}
             />
@@ -273,7 +273,7 @@ export function ChatComposer({
             size="sm"
             variant="primary"
             onClick={() => void finishRecording()}
-            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
           />
         ) : (
           <IconButton
@@ -290,7 +290,7 @@ export function ChatComposer({
             }}
             disabled={draft.trim().length === 0}
             className={cn(
-              'min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0',
+              'min-h-11 min-w-11 sm:min-h-0 sm:min-w-0',
               draft.trim().length === 0 && 'opacity-50',
             )}
           />
