@@ -483,6 +483,94 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
     }
   });
 
+  it('prevents an old owner from deleting a reaped lock and recovers from a crashed reaper lock', async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-token-race-'));
+    const pricingDoc = makePricingDoc();
+    const apiOrigin = 'http://localhost:4000';
+    const keyHash = createHash('sha256').update(`${apiOrigin}:/pages/pricing`).digest('hex');
+    const lockPath = path.join(cacheDir, `${keyHash}.lock`);
+    const reapPath = `${lockPath}.reap`;
+
+    let releaseA!: () => void;
+    let releaseB!: () => void;
+    const gateA = new Promise<void>((resolve) => {
+      releaseA = resolve;
+    });
+    const gateB = new Promise<void>((resolve) => {
+      releaseB = resolve;
+    });
+    let callCount = 0;
+    const fetcher = vi.fn(async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        await gateA;
+      } else if (callCount === 2) {
+        await gateB;
+      }
+      return new Response(JSON.stringify(pricingDoc), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const ownerA = createPublicSiteClient({ apiOrigin, cacheDir, timeoutMs: 2_000, fetcher });
+      const ownerB = createPublicSiteClient({ apiOrigin, cacheDir, timeoutMs: 500, fetcher });
+      const ownerC = createPublicSiteClient({ apiOrigin, cacheDir, timeoutMs: 2_000, fetcher });
+
+      const pA = ownerA.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(fs.existsSync(lockPath)).toBe(true);
+
+      // Simulate ownerA pausing past stale threshold so ownerB reaps and takes over the lock.
+      const staleTime = new Date(Date.now() - 10_000);
+      fs.utimesSync(lockPath, staleTime, staleTime);
+
+      const pB = ownerB.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      expect(callCount).toBe(2);
+      const tokenHeldByB = fs.readFileSync(lockPath, 'utf8');
+
+      // ownerA finishes and must NOT unlink ownerB's lockfile.
+      releaseA();
+      await pA;
+      expect(fs.existsSync(lockPath)).toBe(true);
+      expect(fs.readFileSync(lockPath, 'utf8')).toBe(tokenHeldByB);
+
+      // ownerC arrives while ownerB is still in-flight and waits on ownerB's intact lock (no 3rd fetch).
+      // Clear only fresh disk entry written by A so C must rely on B's lock/fresh entry:
+      const entryPath = path.join(cacheDir, `${keyHash}.json`);
+      fs.rmSync(entryPath, { force: true });
+      const pC = ownerC.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+      await new Promise((resolve) => setTimeout(resolve, 35));
+      expect(callCount).toBe(2);
+
+      releaseB();
+      const [resB, resC] = await Promise.all([pB, pC]);
+      expect(resB?.slug).toBe('pricing');
+      expect(resC?.slug).toBe('pricing');
+      expect(fetcher).toHaveBeenCalledTimes(2);
+
+      // Part 2: Crashed reaper lock (.reap) + stale lock recovery without permanent fail-closed.
+      ownerA.clearCache();
+      fs.writeFileSync(lockPath, 'crashed-owner-token', { mode: 0o600 });
+      fs.writeFileSync(reapPath, 'crashed-reaper-token', { mode: 0o600 });
+      fs.utimesSync(lockPath, staleTime, staleTime);
+      fs.utimesSync(reapPath, staleTime, staleTime);
+
+      const recoveryClients = Array.from({ length: 3 }, () =>
+        createPublicSiteClient({ apiOrigin, cacheDir, timeoutMs: 1_000, fetcher }),
+      );
+      const recovered = await Promise.all(
+        recoveryClients.map((c) => c.publicSiteFetch<PublishedSiteDocument>('/pages/pricing')),
+      );
+      expect(recovered.every((d) => d?.slug === 'pricing')).toBe(true);
+      expect(fetcher).toHaveBeenCalledTimes(3);
+    } finally {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
+  });
+
   it('coalesces cold misses across separate OS child processes against a real HTTP server', async () => {
     const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-mp-'));
     const pricingDoc = makePricingDoc();

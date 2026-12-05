@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import pathModule from 'node:path';
@@ -53,6 +53,7 @@ const MAX_RATE_LIMIT_COOLDOWN_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_ENTRIES = 500;
 const LOCK_POLL_INTERVAL_MS = 15;
+const REAP_STALE_MS = 2_000;
 
 function resolveDefaultCacheDir(): string {
   const configured = process.env.PUBLIC_SITE_CACHE_DIR?.trim();
@@ -270,47 +271,79 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     throw error;
   }
 
-  function tryAcquireLock(lockPath: string): boolean {
+  function createUniqueToken(): string {
+    return `${process.pid}-${++tempCounter}-${randomBytes(8).toString('hex')}`;
+  }
+
+  function releaseOwnedFile(filePath: string, expectedToken: string) {
     try {
-      const fd = fs.openSync(lockPath, 'wx', 0o600);
-      try {
-        fs.writeFileSync(fd, String(process.pid), 'utf8');
-      } finally {
-        fs.closeSync(fd);
+      const current = readSafeJsonFile(filePath);
+      if (current === expectedToken) {
+        fs.rmSync(filePath, { force: true });
       }
-      return true;
+    } catch {
+      /* Ignore release errors if file was already removed. */
+    }
+  }
+
+  function writeExclusiveToken(filePath: string, token: string): boolean {
+    const flags =
+      fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0);
+    const fd = fs.openSync(filePath, flags, 0o600);
+    try {
+      fs.writeFileSync(fd, token, 'utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+    return true;
+  }
+
+  function tryAcquireLock(lockPath: string): string | null {
+    const lockToken = createUniqueToken();
+    try {
+      writeExclusiveToken(lockPath, lockToken);
+      return lockToken;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
         const reapPath = `${lockPath}.reap`;
         try {
           const stat = fs.lstatSync(lockPath);
           if (Date.now() - stat.mtimeMs <= timeoutMs + 2_000) {
-            return false;
+            return null;
           }
           // Serialize stale-lock eviction across concurrent waiters via an atomic reaper lock.
-          const reapFd = fs.openSync(reapPath, 'wx', 0o600);
-          fs.closeSync(reapFd);
+          const reapToken = createUniqueToken();
+          try {
+            writeExclusiveToken(reapPath, reapToken);
+          } catch (reapErr) {
+            if ((reapErr as NodeJS.ErrnoException).code === 'EEXIST') {
+              try {
+                const reapStat = fs.lstatSync(reapPath);
+                if (Date.now() - reapStat.mtimeMs > REAP_STALE_MS) {
+                  fs.rmSync(reapPath, { force: true });
+                }
+              } catch {
+                /* Ignore if another waiter already cleaned up the crashed reaper lock. */
+              }
+            }
+            return null;
+          }
           try {
             const recheck = fs.lstatSync(lockPath);
             if (Date.now() - recheck.mtimeMs <= timeoutMs + 2_000) {
-              return false;
+              return null;
             }
             fs.rmSync(lockPath, { force: true });
-            const fd = fs.openSync(lockPath, 'wx', 0o600);
-            try {
-              fs.writeFileSync(fd, String(process.pid), 'utf8');
-            } finally {
-              fs.closeSync(fd);
-            }
-            return true;
+            writeExclusiveToken(lockPath, lockToken);
+            return lockToken;
           } finally {
-            fs.rmSync(reapPath, { force: true });
+            releaseOwnedFile(reapPath, reapToken);
           }
         } catch {
           /* Another waiter holds the reaper lock or lock state changed; keep polling. */
         }
       }
-      return false;
+      return null;
     }
   }
 
@@ -332,10 +365,10 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     }
 
     const lockPath = diskLockPath(path);
-    let ownsLock = false;
+    let ownedLockToken: string | null = null;
     if (lockPath) {
-      ownsLock = tryAcquireLock(lockPath);
-      if (!ownsLock) {
+      ownedLockToken = tryAcquireLock(lockPath);
+      if (!ownedLockToken) {
         const deadline = Date.now() + timeoutMs + 100;
         while (Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_INTERVAL_MS));
@@ -359,12 +392,13 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
               ),
             );
           }
-          if (tryAcquireLock(lockPath)) {
-            ownsLock = true;
+          const reacquiredToken = tryAcquireLock(lockPath);
+          if (reacquiredToken) {
+            ownedLockToken = reacquiredToken;
             break;
           }
         }
-        if (!ownsLock) {
+        if (!ownedLockToken) {
           const waitEndMs = now();
           const retrySeconds = Math.max(1, Math.ceil(cooldownOnErrorMs / 1000));
           return resolveFromStale(
@@ -442,12 +476,8 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
       });
       return parsed;
     } finally {
-      if (ownsLock && lockPath) {
-        try {
-          fs.rmSync(lockPath, { force: true });
-        } catch {
-          /* Ignore lock cleanup error. */
-        }
+      if (ownedLockToken && lockPath) {
+        releaseOwnedFile(lockPath, ownedLockToken);
       }
     }
   }
