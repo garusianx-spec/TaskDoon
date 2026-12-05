@@ -50,7 +50,7 @@ export function ConversationRow({
           type="button"
           onClick={() => onSelect(conversation.id)}
           aria-current={active ? 'true' : undefined}
-          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-start"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-start"
         >
           {conversation.kind === 'channel' ? (
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken text-fg-secondary">
@@ -66,7 +66,7 @@ export function ConversationRow({
             />
           )}
 
-          <span className="flex min-w-0 flex-1 flex-col gap-1 text-right">
+          <span className="flex min-w-0 flex-1 flex-col gap-1 text-start">
             <span className="flex items-center gap-1.5">
               <span
                 className={cn(
@@ -111,7 +111,7 @@ export function ConversationRow({
           size="xs"
           onClick={() => onTogglePin(conversation.id)}
           className={cn(
-            'flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center transition-opacity focus-visible:opacity-100 group-hover/row:opacity-100',
+            'flex min-h-11 min-w-11 shrink-0 items-center justify-center transition-opacity focus-visible:opacity-100 group-hover/row:opacity-100',
             pinned
               ? 'text-fg-brand opacity-100'
               : 'opacity-0 max-sm:opacity-60 max-sm:hover:opacity-100 sm:opacity-0',

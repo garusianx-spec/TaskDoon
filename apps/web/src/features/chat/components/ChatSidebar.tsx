@@ -53,7 +53,7 @@ export function ChatSidebar({
             aria-keyshortcuts="M"
             aria-haspopup="dialog"
             onClick={onNewConversation}
-            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0"
+            className="min-h-11 min-w-11 sm:min-h-0 sm:min-w-0"
           />
         </div>
 
@@ -65,7 +65,7 @@ export function ChatSidebar({
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder="جستجوی نام، گروه یا پیام…"
           iconStart={<SearchIcon size={18} />}
-          className="text-right"
+          className="text-start"
         />
 
         <SegmentedControl
@@ -78,7 +78,7 @@ export function ChatSidebar({
           value={filter}
           onValueChange={onFilterChange}
           fullWidth
-          className="[&_button]:min-h-[44px] sm:[&_button]:h-7 sm:[&_button]:min-h-0"
+          className="[&_button]:min-h-11 sm:[&_button]:h-7 sm:[&_button]:min-h-0"
         />
       </div>
 

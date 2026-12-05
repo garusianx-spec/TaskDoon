@@ -118,7 +118,7 @@ export function PricingPlans({
             role="region"
             aria-label="جدول مقایسهٔ پلن‌ها"
           >
-            <table className="marketing-comparison w-full text-right text-sm">
+            <table className="marketing-comparison w-full text-start text-sm">
               <caption>مقایسه امکانات معرفی‌شده در پلن‌ها</caption>
               <thead>
                 <tr>
@@ -170,7 +170,7 @@ export function PricingPlans({
             type="button"
             aria-pressed={!yearly}
             onClick={() => selectCycle(false)}
-            className={`min-h-[44px] rounded-lg px-5 py-2 text-sm font-bold transition-all duration-200 ${
+            className={`min-h-11 rounded-lg px-5 py-2 text-sm font-bold transition-all duration-200 ${
               !yearly ? 'bg-brand-solid text-white shadow-md' : 'text-zinc-400 hover:text-white'
             }`}
           >
@@ -180,7 +180,7 @@ export function PricingPlans({
             type="button"
             aria-pressed={yearly}
             onClick={() => selectCycle(true)}
-            className={`flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2 text-sm font-bold transition-all duration-200 ${
+            className={`flex min-h-11 items-center gap-2 rounded-lg px-5 py-2 text-sm font-bold transition-all duration-200 ${
               yearly ? 'bg-brand-solid text-white shadow-md' : 'text-zinc-400 hover:text-white'
             }`}
           >
@@ -198,7 +198,7 @@ export function PricingPlans({
         <article className="marketing-plan relative flex flex-col rounded-2xl border border-white/10 bg-[#090d16] p-6 shadow-xl transition-all duration-300 hover:border-white/20 sm:p-8">
           <div className="mb-4">
             <h3 className="mb-2 text-xl font-bold text-white sm:text-2xl">رایگان (استارتر)</h3>
-            <p className="marketing-plan-description min-h-[44px] text-sm leading-relaxed text-zinc-400">
+            <p className="marketing-plan-description min-h-11 text-sm leading-relaxed text-zinc-400">
               برای شروع کار انفرادی و تیم‌های کوچک جهت مدیریت متمرکز پروژه‌ها، کارها و ارتباطات.
             </p>
           </div>
@@ -281,7 +281,7 @@ export function PricingPlans({
 
           <div className="mb-4">
             <h3 className="mb-2 text-xl font-bold text-white sm:text-2xl">حرفه‌ای (تیم‌های پویا)</h3>
-            <p className="marketing-plan-description min-h-[44px] text-sm leading-relaxed text-zinc-400">
+            <p className="marketing-plan-description min-h-11 text-sm leading-relaxed text-zinc-400">
               برای تیم‌های در حال رشد نیازمند ظرفیت مقیاس‌پذیر، سهمیه اختصاصی استوریج، گانت‌چارت و امنیت
               پیشرفته.
             </p>
@@ -470,8 +470,8 @@ export function PricingPlans({
           role="region"
           aria-label="جدول مقایسهٔ پلن‌ها"
         >
-          <table className="marketing-comparison w-full text-right text-sm">
-            <caption className="pb-4 text-right text-lg font-bold text-white">
+          <table className="marketing-comparison w-full text-start text-sm">
+            <caption className="pb-4 text-start text-lg font-bold text-white">
               مقایسه امکانات معرفی‌شده در پلن‌ها
             </caption>
             <thead>

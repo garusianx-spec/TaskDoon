@@ -46,11 +46,9 @@ export function TaskProjectField({
 }
 
 const PRIORITY_SELECTED: Record<TaskPriority, string> = {
-  urgent:
-    'border-rose-600 bg-rose-100 text-rose-900 dark:border-rose-400 dark:bg-rose-950 dark:text-rose-200',
-  high: 'border-amber-700 bg-amber-100 text-amber-900 dark:border-amber-400 dark:bg-amber-950 dark:text-amber-200',
-  medium:
-    'border-cyan-600 bg-cyan-100 text-cyan-900 dark:border-cyan-400 dark:bg-cyan-950 dark:text-cyan-200',
+  urgent: 'border-tag-red-line bg-tag-red-subtle text-tag-red-ink',
+  high: 'border-tag-amber-line bg-tag-amber-subtle text-tag-amber-ink',
+  medium: 'border-tag-teal-line bg-tag-teal-subtle text-tag-teal-ink',
   low: 'border-fg-tertiary bg-sunken text-fg-primary',
 };
 
