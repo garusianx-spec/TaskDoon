@@ -50,6 +50,7 @@ await rail.getByRole('button', { name: 'ایجاد سریع' }).click();
 await page.getByRole('menuitem', { name: 'پروژه جدید' }).click();
 const composer = page.getByRole('dialog', { name: 'پروژه جدید' });
 await composer.getByLabel('نام پروژه').fill('پروژه همگام');
+await composer.getByRole('button', { name: 'مرحله بعد: انتخاب الگوی بورد' }).click();
 await composer.getByRole('button', { name: 'ایجاد پروژه' }).click();
 check(
   await eventually(async () => (await tree.getByRole('button', { name: /پروژه همگام/ }).count()) === 1),

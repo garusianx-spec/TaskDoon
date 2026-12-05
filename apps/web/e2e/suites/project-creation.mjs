@@ -59,6 +59,7 @@ try {
       (await dialog.locator('textarea').count()) === 0,
     'project creation has no optional description textarea',
   );
+  await dialog.getByRole('button', { name: 'مرحله بعد: انتخاب الگوی بورد', exact: true }).click();
   await dialog.getByRole('button', { name: 'ایجاد پروژه', exact: true }).click();
   check(
     await visible(dialog.getByText('نام پروژه را وارد کنید.', { exact: true })),
@@ -234,6 +235,7 @@ try {
   );
   await page.screenshot({ path: `${out}/project_creation_mobile.png` });
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await dialog.getByRole('button', { name: 'مرحله بعد: انتخاب الگوی بورد', exact: true }).click();
   await dialog.getByRole('button', { name: 'ایجاد پروژه', exact: true }).click();
   check(
     await eventually(async () => (await dialog.count()) === 0),

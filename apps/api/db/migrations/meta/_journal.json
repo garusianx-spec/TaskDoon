@@ -260,6 +260,13 @@
       "when": 1796406482727,
       "tag": "0036_support_tickets_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796473449475,
+      "tag": "0037_user_theme_preferences",
+      "breakpoints": true
     }
   ]
 }

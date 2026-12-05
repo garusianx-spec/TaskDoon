@@ -3,12 +3,12 @@ import { createProjectWorkflow } from '../../src/modules/work/board.service.js';
 import { ApiError } from '../../src/platform/http/api-error.js';
 
 function mockTx() {
-  const insertedColumns: unknown[] = [];
+  const insertedColumns: Array<{ title?: string; isBuiltin?: boolean }> = [];
   const tx = {
     insert: vi.fn(() => ({
       values: vi.fn((rows: unknown) => {
         if (Array.isArray(rows)) {
-          insertedColumns.push(...rows);
+          insertedColumns.push(...(rows as Array<{ title?: string; isBuiltin?: boolean }>));
           return Promise.resolve();
         }
         return {
@@ -30,8 +30,8 @@ describe('createProjectWorkflow with template columns', () => {
     ]);
     expect(workflowId).toBe('wf-1');
     expect(insertedColumns).toHaveLength(3);
-    expect(insertedColumns.map((c: any) => c.title)).toEqual(['برای انجام', 'در حال انجام', 'انجام شده']);
-    expect(insertedColumns.every((c: any) => c.isBuiltin === false)).toBe(true);
+    expect(insertedColumns.map((c) => c.title)).toEqual(['برای انجام', 'در حال انجام', 'انجام شده']);
+    expect(insertedColumns.every((c) => c.isBuiltin === false)).toBe(true);
   });
 
   it('rejects duplicate column titles in createProjectWorkflow', async () => {
@@ -45,6 +45,6 @@ describe('createProjectWorkflow with template columns', () => {
     const { tx, insertedColumns } = mockTx();
     await createProjectWorkflow(tx, 'ws-1', 'TPL');
     expect(insertedColumns).toHaveLength(4);
-    expect(insertedColumns.every((c: any) => c.isBuiltin === true)).toBe(true);
+    expect(insertedColumns.every((c) => c.isBuiltin === true)).toBe(true);
   });
 });
