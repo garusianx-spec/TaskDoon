@@ -53,7 +53,6 @@ const MAX_RATE_LIMIT_COOLDOWN_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_ENTRIES = 500;
 const LOCK_POLL_INTERVAL_MS = 15;
-const MAX_LOCK_WAIT_MS = 2_000;
 
 function resolveDefaultCacheDir(): string {
   const configured = process.env.PUBLIC_SITE_CACHE_DIR?.trim();
@@ -286,7 +285,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     if (lockPath) {
       ownsLock = tryAcquireLock(lockPath);
       if (!ownsLock) {
-        const deadline = Date.now() + Math.min(timeoutMs, MAX_LOCK_WAIT_MS);
+        const deadline = Date.now() + timeoutMs + 100;
         while (Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_INTERVAL_MS));
           const pollNow = now();
@@ -313,6 +312,20 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
             ownsLock = true;
             break;
           }
+        }
+        if (!ownsLock) {
+          const waitEndMs = now();
+          const retrySeconds = Math.max(1, Math.ceil(cooldownOnErrorMs / 1000));
+          return resolveFromStale(
+            path,
+            waitEndMs,
+            new PublicSiteUnavailableError(
+              504,
+              'timeout',
+              retrySeconds,
+              'Timed out waiting for in-flight public site fetch lock',
+            ),
+          );
         }
       }
     }

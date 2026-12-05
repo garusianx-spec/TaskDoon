@@ -361,6 +361,68 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
     }
   });
 
+  it('waits past 2s for slow lock owner up to timeoutMs and never duplicates fetch when waiter times out', async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-slowlock-'));
+    const pricingDoc = makePricingDoc();
+
+    // 1) Slow fetch (>2s, 2100ms) with timeoutMs=3000: waiter waits past old 2s cap and shares 1 upstream hit.
+    const slowFetcher = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2_100));
+      return new Response(JSON.stringify(pricingDoc), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const owner = createPublicSiteClient({ cacheDir, timeoutMs: 3_000, fetcher: slowFetcher });
+      const waiter = createPublicSiteClient({ cacheDir, timeoutMs: 3_000, fetcher: slowFetcher });
+
+      const pOwner = owner.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      const pWaiter = waiter.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+
+      const [resOwner, resWaiter] = await Promise.all([pOwner, pWaiter]);
+      expect(resOwner?.slug).toBe('pricing');
+      expect(resWaiter?.slug).toBe('pricing');
+      expect(slowFetcher).toHaveBeenCalledTimes(1);
+
+      // 2) Waiter timeout while lock holder is still active: waiter must NOT call upstream.
+      owner.clearCache();
+      let releaseHung!: () => void;
+      const hungGate = new Promise<void>((resolve) => {
+        releaseHung = resolve;
+      });
+      const hungFetcher = vi.fn(async () => {
+        await hungGate;
+        return new Response(JSON.stringify(pricingDoc), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }) as unknown as typeof fetch;
+
+      const hungOwner = createPublicSiteClient({ cacheDir, timeoutMs: 1_000, fetcher: hungFetcher });
+      const shortWaiter = createPublicSiteClient({ cacheDir, timeoutMs: 80, fetcher: hungFetcher });
+
+      const pHung = hungOwner.publicSiteFetch<PublishedSiteDocument>('/pages/pricing');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      await expect(
+        shortWaiter.publicSiteFetch<PublishedSiteDocument>('/pages/pricing'),
+      ).rejects.toMatchObject({
+        name: 'PublicSiteUnavailableError',
+        status: 504,
+        reason: 'timeout',
+      });
+      expect(hungFetcher).toHaveBeenCalledTimes(1);
+
+      releaseHung();
+      await pHung;
+      expect(hungFetcher).toHaveBeenCalledTimes(1);
+    } finally {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
+  });
+
   it('refuses symlinked cacheDir and falls back safely to in-memory cache', async () => {
     const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-sym-'));
     const realTarget = path.join(baseDir, 'target');
