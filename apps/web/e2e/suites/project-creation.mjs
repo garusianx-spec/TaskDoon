@@ -235,6 +235,7 @@ try {
   await page.screenshot({ path: `${out}/project_creation_mobile.png` });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await dialog.getByRole('button', { name: 'مرحله بعد: انتخاب الگوی بورد', exact: true }).click();
+  await dialog.getByRole('button', { name: 'ایجاد پروژه', exact: true }).click();
   check(
     await eventually(async () => (await dialog.count()) === 0),
     'the completed project form submits and closes',
@@ -249,8 +250,8 @@ try {
   if ((await project.getAttribute('aria-current')) !== 'true') await project.click();
   const board = page.getByRole('application', { name: 'بورد کانبان وظایف', exact: true });
   check(
-    await eventually(async () => (await board.getByRole('region', { name: /^ستون / }).count()) === 4),
-    'project creation generates exactly four board columns',
+    await eventually(async () => (await board.getByRole('region', { name: /^ستون / }).count()) === 3),
+    'project creation generates exactly three board columns',
   );
   await page.getByRole('button', { name: 'وظیفه جدید', exact: true }).click();
   const taskComposer = page.getByRole('dialog', { name: 'تعریف وظیفه جدید', exact: true });

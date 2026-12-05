@@ -22,6 +22,7 @@ export async function verifySettings(owner, guest, png) {
   await dialog
     .locator('input[type=file]')
     .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
+  await owner.getByRole('button', { name: 'تأیید و بارگذاری', exact: true }).click();
   const saved = await update;
   check((await ticket).ok() && saved.ok(), 'settings upload requests a ticket and claims the uploaded icon');
   const logo = workspaceButton(owner).locator('img');
