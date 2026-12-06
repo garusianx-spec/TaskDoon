@@ -1761,6 +1761,52 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspaceId}/me/department": {
+      "patch": {
+        "operationId": "Workspace_updateMyDepartment",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMyDepartmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update the caller own department in this workspace",
+        "tags": [
+          "workspaces"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspaceId}/members": {
       "get": {
         "operationId": "Workspace_listMembers",
@@ -17714,6 +17760,21 @@
         "required": [
           "presence"
         ]
+      },
+      "UpdateMyDepartmentDto": {
+        "type": "object",
+        "properties": {
+          "departmentId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "departmentName": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
+          }
+        }
       },
       "MemberViewDto": {
         "type": "object",
