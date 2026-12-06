@@ -217,13 +217,22 @@ export class SiteService {
     });
   }
 
+  async publicVersion(): Promise<{ version: string }> {
+    const raw = await this.redis.core.get(this.redis.key('site', 'public-version'));
+    return { version: raw ?? '0' };
+  }
+
+  private async bumpPublicSiteVersion(): Promise<void> {
+    await this.redis.core.incr(this.redis.key('site', 'public-version'));
+  }
+
   async transition(
     admin: PlatformAdmin,
     id: string,
     action: 'publish' | 'unpublish' | 'archive',
   ): Promise<SiteDocument> {
     assertCanModifySite(admin);
-    return this.uow.run(scope(admin), async ({ tx }) => {
+    const updated = await this.uow.run(scope(admin), async ({ tx }) => {
       const previous = await this.get(tx, id, true);
       const now = new Date();
       const version = previous.version + 1;
@@ -262,6 +271,8 @@ export class SiteService {
       await this.revision(tx, admin, row, action);
       return documentView(row);
     });
+    await this.bumpPublicSiteVersion();
+    return updated;
   }
 
   async revisions(admin: PlatformAdmin, id: string): Promise<SiteRevision[]> {
@@ -403,7 +414,7 @@ export class SiteService {
   async addRedirect(admin: PlatformAdmin, body: unknown): Promise<SiteRedirect> {
     assertCanModifySite(admin);
     const input = validateRedirect(body);
-    return this.uow.run(scope(admin), async ({ tx }) => {
+    const created = await this.uow.run(scope(admin), async ({ tx }) => {
       const docs = await tx
         .select({ kind: siteDocuments.kind, slug: siteDocuments.publishedSlug })
         .from(siteDocuments)
@@ -431,6 +442,8 @@ export class SiteService {
       await this.audit(tx, admin, 'site.redirect.save');
       return { ...row, createdAt: row.createdAt.toISOString() };
     });
+    await this.bumpPublicSiteVersion();
+    return created;
   }
 
   async deleteRedirect(admin: PlatformAdmin, id: string): Promise<void> {
@@ -439,6 +452,7 @@ export class SiteService {
       await tx.delete(siteRedirects).where(eq(siteRedirects.id, id));
       await this.audit(tx, admin, 'site.redirect.delete');
     });
+    await this.bumpPublicSiteVersion();
   }
 
   async activity(admin: PlatformAdmin): Promise<SiteAuditEntry[]> {

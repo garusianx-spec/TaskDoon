@@ -637,4 +637,106 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
       fs.rmSync(cacheDir, { recursive: true, force: true });
     }
   });
+
+  it('invalidates page, list, redirect, and 404 immediately on version bump, blocks stale in-flight repopulation, and survives 429', async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-version-'));
+    let siteVersion = '1';
+    let publishedTitle = 'عنوان اولیه';
+    let isPublished = true;
+    let redirectTo: string | null = null;
+    let rateLimited = false;
+    let releaseSlowOldFetch!: () => void;
+    const slowOldGate = new Promise<void>((resolve) => {
+      releaseSlowOldFetch = resolve;
+    });
+    let holdFirstPageFetch = false;
+
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/public/site/version')) {
+        return new Response(JSON.stringify({ version: siteVersion }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (rateLimited) {
+        return new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '5' },
+        });
+      }
+      if (url.endsWith('/api/v1/public/site/pages/promo')) {
+        if (holdFirstPageFetch) {
+          holdFirstPageFetch = false;
+          await slowOldGate;
+        }
+        if (!isPublished) {
+          return new Response(null, { status: 404 });
+        }
+        return new Response(JSON.stringify({ ...makePricingDoc(), slug: 'promo', title: publishedTitle }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/v1/public/site/documents')) {
+        const docs = isPublished ? [{ ...makePricingDoc(), slug: 'promo', title: publishedTitle }] : [];
+        return new Response(JSON.stringify(docs), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/v1/public/site/redirects?fromPath=%2Fpromo')) {
+        const list = redirectTo ? [{ id: 'r1', fromPath: '/promo', toPath: redirectTo, createdAt: '' }] : [];
+        return new Response(JSON.stringify(list), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(null, { status: 404 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const client = createPublicSiteClient({ cacheDir, versionCheck: true, freshTtlMs: 15_000, fetcher });
+
+      // 1) Initial publish cached under version 1
+      const p1 = await client.publicSiteFetch<PublishedSiteDocument>('/pages/promo');
+      const list1 = await client.publicSiteFetch<PublishedSiteDocument[]>('/documents');
+      expect(p1?.title).toBe('عنوان اولیه');
+      expect(list1).toHaveLength(1);
+
+      // 2) Publish update bumps version to 2 -> immediate refresh across page & list without waiting 15s
+      siteVersion = '2';
+      publishedTitle = 'عنوان جدید منتشرشده';
+      const p2 = await client.publicSiteFetch<PublishedSiteDocument>('/pages/promo');
+      const list2 = await client.publicSiteFetch<PublishedSiteDocument[]>('/documents');
+      expect(p2?.title).toBe('عنوان جدید منتشرشده');
+      expect(list2?.[0]?.title).toBe('عنوان جدید منتشرشده');
+
+      // 3) Version unchanged + upstream 429 -> still serves cached version 2 without hitting upstream
+      rateLimited = true;
+      const p2Cached = await client.publicSiteFetch<PublishedSiteDocument>('/pages/promo');
+      expect(p2Cached?.title).toBe('عنوان جدید منتشرشده');
+      rateLimited = false;
+
+      // 4) In-flight pre-unpublish fetch must NOT repopulate cache after unpublish bumps version to 3
+      client.clearCache();
+      holdFirstPageFetch = true;
+      const inFlightPreUnpublish = client.publicSiteFetch<PublishedSiteDocument>('/pages/promo');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      isPublished = false;
+      redirectTo = '/promo-v2';
+      siteVersion = '3';
+      releaseSlowOldFetch();
+      const postUnpublishResult = await inFlightPreUnpublish;
+      expect(postUnpublishResult).toBeNull();
+      // Subsequent read must also see 404 (null) and new redirect, never old published doc
+      expect(await client.publicSiteFetch<PublishedSiteDocument>('/pages/promo')).toBeNull();
+      const redirects = await client.publicSiteFetch<Array<{ toPath: string }>>(
+        '/redirects?fromPath=%2Fpromo',
+      );
+      expect(redirects?.[0]?.toPath).toBe('/promo-v2');
+    } finally {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
+  });
 });

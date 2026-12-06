@@ -29,6 +29,7 @@ export interface PublicSiteClientOptions {
   timeoutMs?: number;
   maxEntries?: number;
   cacheDir?: string | null;
+  versionCheck?: boolean;
   fetcher?: typeof fetch;
   now?: () => number;
 }
@@ -41,6 +42,7 @@ interface CacheEntry<T> {
   value: T | null;
   freshUntil: number;
   staleUntil: number;
+  version?: string;
 }
 
 const DEFAULT_FRESH_TTL_MS = 15_000;
@@ -104,6 +106,8 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
   const fetcher: typeof fetch = options.fetcher ?? ((input, init) => globalThis.fetch(input, init));
   const now = options.now ?? (() => Date.now());
+  const versionCheck = options.versionCheck ?? (!options.fetcher && !options.now);
+  const eagerVersionCheck = options.versionCheck === true;
   const configuredCacheDir =
     options.cacheDir === undefined
       ? options.fetcher || options.now
@@ -115,7 +119,47 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
 
   const cache = new Map<string, CacheEntry<unknown>>();
   const inFlight = new Map<string, Promise<unknown>>();
+  let inFlightVersion: Promise<string | null> | null = null;
+  let lastKnownVersion: string | null = null;
   let cooldownState: CooldownRecord = { until: 0, status: 429, reason: 'rate_limited' };
+
+  function isEntryFresh<T>(
+    entry: CacheEntry<T> | undefined,
+    nowMs: number,
+    activeVersion: string | null,
+  ): boolean {
+    if (!entry || nowMs >= entry.freshUntil) return false;
+    if (activeVersion !== null && entry.version !== activeVersion) return false;
+    return true;
+  }
+
+  async function fetchSiteVersion(): Promise<string | null> {
+    if (!versionCheck) return null;
+    if (!inFlightVersion) {
+      inFlightVersion = (async () => {
+        try {
+          const res = await fetcher(`${apiOrigin}/api/v1/public/site/version`, {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(Math.min(timeoutMs, 2_000)),
+            headers: { Accept: 'application/json' },
+          });
+          if (!res.ok) return null;
+          const payload = (await res.json()) as { version?: unknown };
+          const ver = typeof payload.version === 'string' ? payload.version : null;
+          if (ver !== null && lastKnownVersion !== null && ver !== lastKnownVersion) {
+            cache.clear();
+          }
+          if (ver !== null) lastKnownVersion = ver;
+          return ver;
+        } catch {
+          return null;
+        }
+      })().finally(() => {
+        inFlightVersion = null;
+      });
+    }
+    return inFlightVersion;
+  }
 
   function ensureSafeDiskCacheDir(): string | null {
     if (!configuredCacheDir) return null;
@@ -347,8 +391,14 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     }
   }
 
-  async function fetchFromUpstream<T>(path: string): Promise<T | null> {
+  async function fetchFromUpstream<T>(
+    path: string,
+    expectedVersion: string | null = null,
+    allowVersionRetry = true,
+  ): Promise<T | null> {
     const startMs = now();
+    const startVersion =
+      expectedVersion ?? (eagerVersionCheck || lastKnownVersion !== null ? await fetchSiteVersion() : null);
     const activeCooldown = readEffectiveCooldown(startMs);
     if (startMs < activeCooldown.until) {
       const remainingSeconds = Math.max(1, Math.ceil((activeCooldown.until - startMs) / 1000));
@@ -374,7 +424,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
           await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_INTERVAL_MS));
           const pollNow = now();
           const freshFromDisk = readDiskEntry<T>(path, pollNow);
-          if (freshFromDisk && pollNow < freshFromDisk.freshUntil) {
+          if (freshFromDisk && isEntryFresh(freshFromDisk, pollNow, startVersion)) {
             cache.set(path, freshFromDisk);
             return freshFromDisk.value;
           }
@@ -436,10 +486,20 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
 
       const doneMs = now();
       if (response.status === 404) {
+        if (versionCheck && startVersion !== null) {
+          const endVersion = await fetchSiteVersion();
+          if (endVersion !== null && endVersion !== startVersion) {
+            if (allowVersionRetry) {
+              return fetchFromUpstream<T>(path, endVersion, false);
+            }
+            return null;
+          }
+        }
         setCacheEntry<T>(path, {
           value: null,
           freshUntil: doneMs + notFoundTtlMs,
           staleUntil: doneMs + notFoundTtlMs,
+          ...(startVersion !== null ? { version: startVersion } : {}),
         });
         return null;
       }
@@ -469,10 +529,20 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
       // Nest/Express may serialize a missing nullable lookup as an empty 200 response.
       const body = await response.text();
       const parsed = body.trim() ? (JSON.parse(body) as T) : null;
+      if (versionCheck && startVersion !== null) {
+        const endVersion = await fetchSiteVersion();
+        if (endVersion !== null && endVersion !== startVersion) {
+          if (allowVersionRetry) {
+            return fetchFromUpstream<T>(path, endVersion, false);
+          }
+          return parsed;
+        }
+      }
       setCacheEntry<T>(path, {
         value: parsed,
         freshUntil: doneMs + freshTtlMs,
         staleUntil: doneMs + staleTtlMs,
+        ...(startVersion !== null ? { version: startVersion } : {}),
       });
       return parsed;
     } finally {
@@ -488,19 +558,27 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   ): Promise<T | null> {
     const nowMs = now();
     const cached = cache.get(path) as CacheEntry<T> | undefined;
-    if (cached && nowMs < cached.freshUntil) {
+    const diskCached = !cached ? readDiskEntry<T>(path, nowMs) : undefined;
+    const candidate = cached ?? diskCached;
+    const hasFreshCandidate = Boolean(candidate && nowMs < candidate.freshUntil);
+    const activeVersion =
+      versionCheck && (eagerVersionCheck || hasFreshCandidate) ? await fetchSiteVersion() : null;
+
+    if (cached && isEntryFresh(cached, nowMs, activeVersion)) {
       return cached.value;
     }
+    if (cached && activeVersion !== null && cached.version !== activeVersion) {
+      cache.delete(path);
+    }
 
-    const diskCached = readDiskEntry<T>(path, nowMs);
-    if (diskCached && nowMs < diskCached.freshUntil) {
+    if (diskCached && isEntryFresh(diskCached, nowMs, activeVersion)) {
       cache.set(path, diskCached);
       return diskCached.value;
     }
 
     let flight = inFlight.get(path) as Promise<T | null> | undefined;
     if (!flight) {
-      flight = fetchFromUpstream<T>(path).finally(() => {
+      flight = fetchFromUpstream<T>(path, activeVersion).finally(() => {
         inFlight.delete(path);
       });
       inFlight.set(path, flight);
