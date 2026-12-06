@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function MarketingLayout({ children }: { children: ReactNode }) {
   const [settings, navigation, pages] = await Promise.all([
     getSiteSettings(),
-    publicSiteFetch<PublishedSiteDocument>('/navigation'),
+    publicSiteFetch<PublishedSiteDocument>('/navigation', { fallbackOnColdError: null }),
     getSiteDocuments('page'),
   ]);
   const data = navigation?.data ?? {};
