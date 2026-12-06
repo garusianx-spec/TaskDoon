@@ -106,7 +106,10 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
     const pricingRes = await proxy(new NextRequest('https://taskdoone.ir/pricing'));
     const rewriteUrl = pricingRes.headers.get('x-middleware-rewrite');
     expect(rewriteUrl).toBe('https://taskdoone.ir/api/public-unavailable?retryAfter=7');
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const pricingCalls = fetchSpy.mock.calls.filter((call) =>
+      String((call as unknown[])[0]).endsWith('/pages/pricing'),
+    );
+    expect(pricingCalls).toHaveLength(1);
 
     const unavailableRes = await getUnavailableResponse(new NextRequest(rewriteUrl!));
     expect(unavailableRes.status).toBe(503);
@@ -574,11 +577,16 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
   it('coalesces cold misses across separate OS child processes against a real HTTP server', async () => {
     const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-mp-'));
     const pricingDoc = makePricingDoc();
-    let serverHits = 0;
+    let pricingHits = 0;
     const server = http.createServer(async (req, res) => {
-      serverHits += 1;
-      await new Promise((resolve) => setTimeout(resolve, 120));
+      if (req.url === '/api/v1/public/site/version') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ version: '1' }));
+        return;
+      }
       if (req.url === '/api/v1/public/site/pages/pricing') {
+        pricingHits += 1;
+        await new Promise((resolve) => setTimeout(resolve, 120));
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(pricingDoc));
         return;
@@ -631,7 +639,7 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
 
       const results = await Promise.all([runChild(), runChild(), runChild()]);
       expect(results).toEqual([{ slug: 'pricing' }, { slug: 'pricing' }, { slug: 'pricing' }]);
-      expect(serverHits).toBe(1);
+      expect(pricingHits).toBe(1);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       fs.rmSync(cacheDir, { recursive: true, force: true });
@@ -735,6 +743,83 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
         '/redirects?fromPath=%2Fpromo',
       );
       expect(redirects?.[0]?.toPath).toBe('/promo-v2');
+    } finally {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it('default createPublicSiteClient() refuses stale disk fallback on 429 after unpublish and guards cold fetch concurrent with publish', async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-default-ver-'));
+    let siteVersion = '1';
+    let rateLimited = false;
+    let title = 'نسخهٔ اول';
+    let holdFirstColdFetch = false;
+    let releaseColdFetch!: () => void;
+    const coldGate = new Promise<void>((resolve) => {
+      releaseColdFetch = resolve;
+    });
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/public/site/version')) {
+        return new Response(JSON.stringify({ version: siteVersion }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (rateLimited) {
+        return new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '5' },
+        });
+      }
+      if (url.endsWith('/api/v1/public/site/pages/promo')) {
+        if (holdFirstColdFetch) {
+          holdFirstColdFetch = false;
+          await coldGate;
+        }
+        return new Response(JSON.stringify({ ...makePricingDoc(), slug: 'promo', title }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(null, { status: 404 });
+    }) as unknown as typeof fetch;
+
+    try {
+      // 1) Default client (no explicit versionCheck option) caches version 1, then unpublish bumps version to 2 + 429:
+      // resolveFromStale must NOT resurrect version 1 from disk.
+      const defaultClient = createPublicSiteClient({ cacheDir });
+      const initial = await defaultClient.publicSiteFetch<PublishedSiteDocument>('/pages/promo');
+      expect(initial?.title).toBe('نسخهٔ اول');
+
+      siteVersion = '2';
+      rateLimited = true;
+      await expect(
+        defaultClient.publicSiteFetch<PublishedSiteDocument>('/pages/promo'),
+      ).rejects.toMatchObject({
+        name: 'PublicSiteUnavailableError',
+        status: 429,
+      });
+
+      // 2) Cold fetch concurrent with publish on a brand-new default client: must NOT cache old version 2 response.
+      rateLimited = false;
+      defaultClient.clearCache();
+      const freshDefaultClient = createPublicSiteClient({ cacheDir });
+      holdFirstColdFetch = true;
+      const coldPromise = freshDefaultClient.publicSiteFetch<PublishedSiteDocument>('/pages/promo');
+      await new Promise((resolve) => setTimeout(resolve, 25));
+
+      title = 'عنوان پس از انتشار هم‌زمان';
+      siteVersion = '3';
+      releaseColdFetch();
+
+      const resolved = await coldPromise;
+      expect(resolved?.title).toBe('عنوان پس از انتشار هم‌زمان');
+      // Subsequent read uses newly cached version 3 title, never stale version 2.
+      expect((await freshDefaultClient.publicSiteFetch<PublishedSiteDocument>('/pages/promo'))?.title).toBe(
+        'عنوان پس از انتشار هم‌زمان',
+      );
     } finally {
       fs.rmSync(cacheDir, { recursive: true, force: true });
     }

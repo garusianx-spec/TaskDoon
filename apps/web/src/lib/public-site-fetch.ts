@@ -107,7 +107,6 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   const fetcher: typeof fetch = options.fetcher ?? ((input, init) => globalThis.fetch(input, init));
   const now = options.now ?? (() => Date.now());
   const versionCheck = options.versionCheck ?? (!options.fetcher && !options.now);
-  const eagerVersionCheck = options.versionCheck === true;
   const configuredCacheDir =
     options.cacheDir === undefined
       ? options.fetcher || options.now
@@ -306,9 +305,18 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     writeJsonAtomic(diskEntryPath(path), entry);
   }
 
-  function resolveFromStale<T>(path: string, nowMs: number, error: PublicSiteUnavailableError): T | null {
+  function resolveFromStale<T>(
+    path: string,
+    nowMs: number,
+    error: PublicSiteUnavailableError,
+    activeVersion: string | null = lastKnownVersion,
+  ): T | null {
     const existing = (cache.get(path) as CacheEntry<T> | undefined) ?? readDiskEntry<T>(path, nowMs);
-    if (existing && nowMs < existing.staleUntil) {
+    if (
+      existing &&
+      nowMs < existing.staleUntil &&
+      (activeVersion === null || existing.version === activeVersion)
+    ) {
       cache.set(path, existing);
       return existing.value;
     }
@@ -397,8 +405,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     allowVersionRetry = true,
   ): Promise<T | null> {
     const startMs = now();
-    const startVersion =
-      expectedVersion ?? (eagerVersionCheck || lastKnownVersion !== null ? await fetchSiteVersion() : null);
+    const startVersion = expectedVersion ?? (versionCheck ? await fetchSiteVersion() : null);
     const activeCooldown = readEffectiveCooldown(startMs);
     if (startMs < activeCooldown.until) {
       const remainingSeconds = Math.max(1, Math.ceil((activeCooldown.until - startMs) / 1000));
@@ -411,6 +418,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
           remainingSeconds,
           `Public site API is in ${activeCooldown.reason} cooldown`,
         ),
+        startVersion,
       );
     }
 
@@ -440,6 +448,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
                 remainingSeconds,
                 `Public site API is in ${pollCooldown.reason} cooldown`,
               ),
+              startVersion,
             );
           }
           const reacquiredToken = tryAcquireLock(lockPath);
@@ -460,6 +469,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
               retrySeconds,
               'Timed out waiting for in-flight public site fetch lock',
             ),
+            startVersion,
           );
         }
       }
@@ -481,7 +491,12 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
         if (cooldownOnErrorMs > 0) {
           recordCooldown(errTime + cooldownOnErrorMs, status, reason);
         }
-        return resolveFromStale(path, errTime, new PublicSiteUnavailableError(status, reason, retrySeconds));
+        return resolveFromStale(
+          path,
+          errTime,
+          new PublicSiteUnavailableError(status, reason, retrySeconds),
+          startVersion,
+        );
       }
 
       const doneMs = now();
@@ -511,6 +526,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
           path,
           doneMs,
           new PublicSiteUnavailableError(429, 'rate_limited', Math.max(1, Math.ceil(retryMs / 1000))),
+          startVersion,
         );
       }
 
@@ -523,6 +539,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
           path,
           doneMs,
           new PublicSiteUnavailableError(response.status, 'http_error', retrySeconds),
+          startVersion,
         );
       }
 
@@ -559,10 +576,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     const nowMs = now();
     const cached = cache.get(path) as CacheEntry<T> | undefined;
     const diskCached = !cached ? readDiskEntry<T>(path, nowMs) : undefined;
-    const candidate = cached ?? diskCached;
-    const hasFreshCandidate = Boolean(candidate && nowMs < candidate.freshUntil);
-    const activeVersion =
-      versionCheck && (eagerVersionCheck || hasFreshCandidate) ? await fetchSiteVersion() : null;
+    const activeVersion = versionCheck ? await fetchSiteVersion() : null;
 
     if (cached && isEntryFresh(cached, nowMs, activeVersion)) {
       return cached.value;
@@ -597,6 +611,7 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
   function clearCache() {
     cache.clear();
     inFlight.clear();
+    lastKnownVersion = null;
     cooldownState = { until: 0, status: 429, reason: 'rate_limited' };
     const safeDir = ensureSafeDiskCacheDir();
     if (safeDir) {
