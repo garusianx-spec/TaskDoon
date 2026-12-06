@@ -2234,23 +2234,64 @@ export class LiveStore {
     session.updateUser(saved);
   }
 
-  /** Account identity is global; presence belongs to the workspace captured at save time. */
-  async saveProfile(fullName: string, profile: ProfileSettings): Promise<void> {
+  /** Account identity is global; presence and department belong to the workspace captured at save time. */
+  async saveProfile(
+    fullName: string,
+    profile: ProfileSettings,
+    details?: {
+      readonly email?: string | null;
+      readonly department?: import('@taskin/contracts').DepartmentId;
+    },
+  ): Promise<void> {
     const error = profileNameError(fullName);
     if (error) throw new Error(error);
     const workspaceId = this.workspaceId;
     const userId = this.getState().meId;
     const before = this.getState();
-    if (before.users.find((user) => user.id === userId)?.fullName !== fullName.trim()) {
-      const user = await api.me.update({ fullName: fullName.trim() });
+    const beforeUser = before.users.find((user) => user.id === userId);
+    const nextFullName = fullName.trim();
+    const nameChanged = beforeUser?.fullName !== nextFullName;
+    const nextEmail = details?.email !== undefined ? details.email?.trim() || null : undefined;
+    const emailChanged = nextEmail !== undefined && (beforeUser?.email ?? '') !== (nextEmail ?? '');
+
+    if (nameChanged || emailChanged) {
+      const user = await api.me.update({
+        ...(nameChanged ? { fullName: nextFullName } : {}),
+        ...(emailChanged ? { email: nextEmail } : {}),
+      });
       if (this.getState().meId !== userId || user.id !== userId)
         throw new Error('The signed-in account changed.');
-      this.apply({ type: 'update-display-name', fullName: user.fullName });
+      this.apply({
+        type: 'update-display-name',
+        fullName: user.fullName,
+        ...(emailChanged ? { email: user.email } : {}),
+      });
       this.patch({ user });
       session.updateUser(user);
     }
     if (workspaceId !== this.workspaceId || this.getState().meId !== userId)
       throw new Error('The workspace changed.');
+    if (details?.department !== undefined && beforeUser?.department !== details.department) {
+      const deptLabel =
+        DEPARTMENTS.find((entry) => entry.id === details.department)?.name ?? details.department;
+      const existingDeptId = [...this.departments].find(
+        ([, existingName]) => normalizeDepartmentName(existingName) === normalizeDepartmentName(deptLabel),
+      )?.[0];
+      const updatedMember = await api.workspaces.setDepartment(
+        workspaceId,
+        existingDeptId ? { departmentId: existingDeptId } : { departmentName: deptLabel },
+      );
+      if (workspaceId !== this.workspaceId || this.getState().meId !== userId)
+        throw new Error('The workspace changed.');
+      if (updatedMember.departmentId && !this.departments.has(updatedMember.departmentId)) {
+        this.departments.set(updatedMember.departmentId, deptLabel);
+      }
+      this.apply({
+        type: 'update-display-name',
+        fullName: this.getState().users.find((u) => u.id === userId)?.fullName ?? nextFullName,
+        department: details.department,
+      });
+    }
     if (
       before.profile.presence !== profile.presence ||
       before.profile.statusMessage !== profile.statusMessage

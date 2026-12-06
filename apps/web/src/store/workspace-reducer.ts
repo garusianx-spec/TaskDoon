@@ -284,7 +284,12 @@ export type WorkspaceAction =
   | { readonly type: 'invite-members'; readonly draft: InvitationDraft; readonly invitedById: string }
   | { readonly type: 'revoke-invitation'; readonly invitationId: string }
   | { readonly type: 'update-profile'; readonly profile: ProfileSettings }
-  | { readonly type: 'update-display-name'; readonly fullName: string }
+  | {
+      readonly type: 'update-display-name';
+      readonly fullName: string;
+      readonly email?: string | null;
+      readonly department?: import('@taskin/contracts').DepartmentId;
+    }
   | { readonly type: 'set-two-factor'; readonly enabled: boolean }
   | { readonly type: 'record-password-change' }
   | { readonly type: 'revoke-login-session'; readonly sessionId: string }
@@ -1583,7 +1588,15 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       return {
         ...state,
         users: state.users.map((user) =>
-          user.id === state.meId ? { ...user, fullName, initials: monogram(fullName) } : user,
+          user.id === state.meId
+            ? {
+                ...user,
+                fullName,
+                initials: monogram(fullName),
+                ...(action.email !== undefined ? { email: action.email ?? '' } : {}),
+                ...(action.department !== undefined ? { department: action.department } : {}),
+              }
+            : user,
         ),
       };
     }

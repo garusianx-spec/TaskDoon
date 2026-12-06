@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import type { MemberView, RoleId, UpdateMemberBody, UpdatePresenceBody } from '@taskin/contracts';
+import type {
+  MemberView,
+  RoleId,
+  UpdateMemberBody,
+  UpdateMyDepartmentBody,
+  UpdatePresenceBody,
+} from '@taskin/contracts';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Tx } from '../../platform/db/database.js';
 import {
@@ -308,6 +314,75 @@ export class MembersService {
         });
       },
     );
+  }
+
+  /** Updates the caller's own department in this workspace. */
+  async updateMyDepartment(member: MembershipContext, body: UpdateMyDepartmentBody): Promise<MemberView> {
+    const online = await this.presence.online([member.userId]);
+    return this.uow.run({ workspaceId: member.workspaceId, userId: member.userId }, async ({ tx }) => {
+      let departmentId: string | null | undefined;
+      if (body.departmentId !== undefined) {
+        if (body.departmentId !== null)
+          await this.assertDepartment(tx, member.workspaceId, body.departmentId);
+        departmentId = body.departmentId;
+      } else if (body.departmentName !== undefined) {
+        const trimmed = body.departmentName?.trim() ?? '';
+        if (!trimmed) {
+          departmentId = null;
+        } else {
+          const [existing] = await tx
+            .select({ id: departments.id })
+            .from(departments)
+            .where(and(eq(departments.workspaceId, member.workspaceId), eq(departments.name, trimmed)));
+          if (existing) {
+            departmentId = existing.id;
+          } else {
+            const [created] = await tx
+              .insert(departments)
+              .values({ workspaceId: member.workspaceId, name: trimmed })
+              .returning({ id: departments.id });
+            if (!created) throw new Error('department insert returned nothing');
+            departmentId = created.id;
+          }
+        }
+      }
+
+      if (departmentId !== undefined) {
+        await tx
+          .update(workspaceMembers)
+          .set({ departmentId })
+          .where(
+            and(
+              eq(workspaceMembers.workspaceId, member.workspaceId),
+              eq(workspaceMembers.userId, member.userId),
+            ),
+          );
+        await this.audit.write(tx, {
+          action: 'member.department.update',
+          workspaceId: member.workspaceId,
+          resourceType: 'member',
+          resourceId: member.userId,
+          changes: { after: { departmentId } },
+        });
+      }
+
+      const [row] = await tx
+        .select({ m: workspaceMembers, u: users, roleKey: roles.key })
+        .from(workspaceMembers)
+        .innerJoin(users, eq(users.id, workspaceMembers.userId))
+        .innerJoin(
+          roles,
+          and(eq(roles.workspaceId, workspaceMembers.workspaceId), eq(roles.id, workspaceMembers.roleId)),
+        )
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, member.workspaceId),
+            eq(workspaceMembers.userId, member.userId),
+          ),
+        );
+      if (!row) throw ApiError.notFound('The member');
+      return this.view(row.m, row.u, row.roleKey as RoleId, member.ownerUserId, online.has(member.userId));
+    });
   }
 
   private async target(tx: Tx, workspaceId: string, userId: string): Promise<TargetRow> {

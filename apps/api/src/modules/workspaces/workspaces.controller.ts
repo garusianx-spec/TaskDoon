@@ -65,6 +65,7 @@ import {
   TransferOwnershipDto,
   UpdateDepartmentDto,
   UpdateMemberDto,
+  UpdateMyDepartmentDto,
   UpdatePresenceDto,
   UpdateRolePermissionsDto,
   UpdateWorkspaceDto,
@@ -206,6 +207,16 @@ export class WorkspaceController {
   @HttpCode(HttpStatus.NO_CONTENT)
   presence(@CurrentMember() member: MembershipContext, @Body() body: UpdatePresenceDto): Promise<void> {
     return this.members.updatePresence(member, body);
+  }
+
+  @Patch('me/department')
+  @ApiOperation({ summary: 'Update the caller own department in this workspace' })
+  @ApiOkResponse({ type: MemberViewDto })
+  updateMyDepartment(
+    @CurrentMember() member: MembershipContext,
+    @Body() body: UpdateMyDepartmentDto,
+  ): Promise<MemberView> {
+    return this.members.updateMyDepartment(member, body);
   }
 
   /* ----------------------------------------------------------- members */

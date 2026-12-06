@@ -43,7 +43,14 @@ interface WorkspaceContextValue {
   readonly createTask: (draft: TaskDraft, files?: readonly File[], commandId?: string) => Promise<string>;
   readonly saveTask: (taskId: string, patch: TaskPatch, columnId?: string) => Promise<void>;
   readonly createProject: (draft: ProjectDraft, commandId: string) => Promise<string>;
-  readonly saveProfile: (fullName: string, profile: ProfileSettings) => Promise<void>;
+  readonly saveProfile: (
+    fullName: string,
+    profile: ProfileSettings,
+    details?: {
+      readonly email?: string | null;
+      readonly department?: import('@taskin/contracts').DepartmentId;
+    },
+  ) => Promise<void>;
   readonly saveNote: (noteId: string) => Promise<void>;
   readonly confirmOperation: (operation: ConfirmedOperation, commandId?: string) => Promise<void>;
   readonly operationToast: OperationToast | null;
@@ -209,12 +216,24 @@ export function WorkspaceProvider({ children }: { readonly children: ReactNode }
   );
 
   const saveProfile = useCallback(
-    async (fullName: string, profile: ProfileSettings) => {
+    async (
+      fullName: string,
+      profile: ProfileSettings,
+      details?: {
+        readonly email?: string | null;
+        readonly department?: import('@taskin/contracts').DepartmentId;
+      },
+    ) => {
       const error = profileNameError(fullName);
       if (error) throw new Error(error);
-      if (live) await live.saveProfile(fullName.trim(), profile);
+      if (live) await live.saveProfile(fullName.trim(), profile, details);
       else {
-        apply({ type: 'update-display-name', fullName });
+        apply({
+          type: 'update-display-name',
+          fullName,
+          ...(details?.email !== undefined ? { email: details.email } : {}),
+          ...(details?.department !== undefined ? { department: details.department } : {}),
+        });
         apply({ type: 'sync/merge', patch: { profile } });
       }
       showOperationToast('پروفایل شما به‌روزرسانی شد.');
