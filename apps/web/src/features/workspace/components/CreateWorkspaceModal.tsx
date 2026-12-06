@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import type { AvatarTone, WorkspaceDraft } from '@taskin/contracts';
 import { cn } from '@/lib/utils';
-import { toPersianDigits } from '@taskin/jalali';
 import { monogram } from '@taskin/text';
 import { IS_LIVE } from '@/lib/data-source';
 import { useNamespacedId } from '@/hooks/useId';
@@ -22,15 +21,10 @@ import {
 export interface CreateWorkspaceModalProps {
   readonly open: boolean;
   readonly onClose: () => void;
-  /** `adminPassword` is set when `requirePassword` asked for one. */
-  readonly onSubmit: (draft: WorkspaceDraft, adminPassword?: string) => void;
-  /** The account has no admin password yet, and owning a workspace needs one. */
-  readonly requirePassword?: boolean;
+  readonly onSubmit: (draft: WorkspaceDraft) => void;
   /** Offer a custom image as the workspace icon. */
   readonly allowIcon?: boolean;
 }
-
-const MIN_PASSWORD = 8;
 
 const TONE_LABELS: Readonly<Record<AvatarTone, string>> = {
   brand: 'رنگ برند',
@@ -50,11 +44,9 @@ export function CreateWorkspaceModal({
   open,
   onClose,
   onSubmit,
-  requirePassword = false,
   allowIcon = true,
 }: CreateWorkspaceModalProps) {
   const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
   const [description, setDescription] = useState('');
   const [tone, setTone] = useState<AvatarTone>('brand');
   const [iconUrl, setIconUrl] = useState<string | null>(null);
@@ -70,7 +62,6 @@ export function CreateWorkspaceModal({
 
   useResetOnOpen(open, () => {
     setName('');
-    setPassword('');
     setDescription('');
     setTone('brand');
     setIconUrl(null);
@@ -79,10 +70,6 @@ export function CreateWorkspaceModal({
   });
 
   const nameError = touched && !name.trim() ? 'نام فضای کاری الزامی است.' : undefined;
-  const passwordError =
-    requirePassword && touched && password.length < MIN_PASSWORD
-      ? `رمز مدیر دست‌کم ${toPersianDigits(MIN_PASSWORD)} نویسه باشد.`
-      : undefined;
 
   const onPickIcon = async (file: File) => {
     const error = workspaceIconError(file, IS_LIVE ? 'upload' : 'preview');
@@ -97,15 +84,14 @@ export function CreateWorkspaceModal({
 
   const submit = () => {
     setTouched(true);
-    if (!name.trim() || (requirePassword && password.length < MIN_PASSWORD)) return;
+    if (!name.trim()) return;
     const draft = {
       name: name.trim(),
       description: description.trim(),
       tone,
       iconUrl: allowIcon ? iconUrl : null,
     };
-    if (requirePassword) onSubmit(draft, password);
-    else onSubmit(draft);
+    onSubmit(draft);
   };
 
   const preview = { name, initials: monogram(name || 'فضای کاری'), tone, iconUrl };
@@ -180,20 +166,6 @@ export function CreateWorkspaceModal({
           maxLength={40}
           data-autofocus
         />
-
-        {requirePassword && (
-          <Input
-            label="رمز مدیر"
-            type="password"
-            autoComplete="new-password"
-            dir="ltr"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            onBlur={() => setTouched(true)}
-            error={passwordError}
-            hint="مالک فضای کاری برای کارهای حساس، مانند حذف فضا یا تغییر دسترسی‌ها، این رمز را وارد می‌کند."
-          />
-        )}
 
         <Textarea
           label="توضیحات (اختیاری)"

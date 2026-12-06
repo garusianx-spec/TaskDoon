@@ -36,11 +36,9 @@ import type {
 } from '@taskin/contracts';
 import type { Request } from 'express';
 import { OtpChallengeDto } from '../auth/auth.dto.js';
-import { AppConfig } from '../../config/app-config.js';
-import { ApiError } from '../../platform/http/api-error.js';
 import { Idempotent } from '../../platform/http/idempotency.js';
 import type { AuthPrincipal, MembershipContext } from '../../platform/http/request.js';
-import { Authenticated, CurrentAuth, RequireStepUp } from '../auth/guards.js';
+import { Authenticated, CurrentAuth } from '../auth/guards.js';
 import type { AppAbility } from '../rbac/ability.js';
 import { CheckPolicies, CurrentMember, WorkspaceScoped } from '../rbac/guards.js';
 import { RolesService } from '../rbac/roles.service.js';
@@ -65,6 +63,7 @@ import {
   TransferOwnershipDto,
   UpdateDepartmentDto,
   UpdateMemberDto,
+  UpdateMyDepartmentDto,
   UpdatePresenceDto,
   UpdateRolePermissionsDto,
   UpdateWorkspaceDto,
@@ -91,7 +90,7 @@ export class WorkspaceEntryController {
 
   @Post('workspaces')
   @Idempotent()
-  @ApiOperation({ summary: 'Create a workspace owned by the caller (needs an admin password)' })
+  @ApiOperation({ summary: 'Create a workspace owned by the caller' })
   @ApiCreatedResponse({ type: WorkspaceViewDto })
   create(@CurrentAuth() principal: AuthPrincipal, @Body() body: CreateWorkspaceDto): Promise<WorkspaceView> {
     return this.workspaces.create(principal, body);
@@ -131,7 +130,6 @@ export class WorkspaceEntryController {
 @Controller('workspaces/:workspaceId')
 export class WorkspaceController {
   constructor(
-    private readonly config: AppConfig,
     private readonly workspaces: WorkspacesService,
     private readonly members: MembersService,
     private readonly departments: DepartmentsService,
@@ -187,10 +185,14 @@ export class WorkspaceController {
   }
 
   @Post('transfer-ownership')
-  @RequireStepUp()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Hand the workspace to another member (owner, step-up)' })
-  transfer(@CurrentMember() member: MembershipContext, @Body() body: TransferOwnershipDto): Promise<void> {
+  async transfer(
+    @CurrentAuth() principal: AuthPrincipal,
+    @CurrentMember() member: MembershipContext,
+    @Body() body: TransferOwnershipDto,
+  ): Promise<void> {
+    await this.workspaces.assertFreshWorkspaceAuth(principal);
     return this.workspaces.transferOwnership(member, body.userId);
   }
 
@@ -208,6 +210,16 @@ export class WorkspaceController {
     return this.members.updatePresence(member, body);
   }
 
+  @Patch('me/department')
+  @ApiOperation({ summary: 'Update the caller own department in this workspace' })
+  @ApiOkResponse({ type: MemberViewDto })
+  updateMyDepartment(
+    @CurrentMember() member: MembershipContext,
+    @Body() body: UpdateMyDepartmentDto,
+  ): Promise<MemberView> {
+    return this.members.updateMyDepartment(member, body);
+  }
+
   /* ----------------------------------------------------------- members */
 
   @Get('members')
@@ -223,23 +235,24 @@ export class WorkspaceController {
   @Patch('members/:userId')
   @ApiOperation({ summary: 'Change a member (a role change needs a step-up)' })
   @ApiOkResponse({ type: MemberViewDto })
-  updateMember(
+  async updateMember(
     @CurrentAuth() principal: AuthPrincipal,
     @CurrentMember() member: MembershipContext,
     @Param('userId', ParseUUIDPipe) userId: string,
     @Body() body: UpdateMemberDto,
   ): Promise<MemberView> {
-    if (body.role !== undefined) this.assertSteppedUp(principal);
+    if (body.role !== undefined) await this.workspaces.assertFreshWorkspaceAuth(principal);
     return this.members.update(member, userId, body);
   }
 
   @Delete('members/:userId')
-  @RequireStepUp()
   @HttpCode(HttpStatus.NO_CONTENT)
-  removeMember(
+  async removeMember(
+    @CurrentAuth() principal: AuthPrincipal,
     @CurrentMember() member: MembershipContext,
     @Param('userId', ParseUUIDPipe) userId: string,
   ): Promise<void> {
+    await this.workspaces.assertFreshWorkspaceAuth(principal);
     return this.members.remove(member, userId);
   }
 
@@ -337,32 +350,30 @@ export class WorkspaceController {
   }
 
   @Put('roles/:roleId/permissions')
-  @RequireStepUp()
   @CheckPolicies(can('edit', 'Role'))
   @ApiHeader({ name: 'If-Match', required: true, description: 'The role version being replaced' })
   @ApiOperation({ summary: 'Replace a role’s matrix row (step-up, If-Match, rank and no-escalation rules)' })
   @ApiOkResponse({ type: RoleViewDto })
-  replacePermissions(
+  async replacePermissions(
+    @CurrentAuth() principal: AuthPrincipal,
     @CurrentMember() member: MembershipContext,
     @Param('roleId', ParseUUIDPipe) roleId: string,
     @Body() body: UpdateRolePermissionsDto,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<RoleView> {
+    await this.workspaces.assertFreshWorkspaceAuth(principal);
     return this.roles.replace(member, roleId, body.permissions, ifMatch);
   }
 
   @Post('roles/reset-defaults')
-  @RequireStepUp()
   @CheckPolicies(can('edit', 'Role'))
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: RoleViewDto, isArray: true })
-  resetRoles(@CurrentMember() member: MembershipContext): Promise<RoleView[]> {
+  async resetRoles(
+    @CurrentAuth() principal: AuthPrincipal,
+    @CurrentMember() member: MembershipContext,
+  ): Promise<RoleView[]> {
+    await this.workspaces.assertFreshWorkspaceAuth(principal);
     return this.roles.resetDefaults(member);
-  }
-
-  private assertSteppedUp(principal: AuthPrincipal): void {
-    const age = Math.floor(Date.now() / 1000) - (principal.stepUpAt ?? 0);
-    if (!principal.stepUpAt || age > this.config.env.STEP_UP_TTL_SECONDS)
-      throw new ApiError('STEP_UP_REQUIRED');
   }
 }

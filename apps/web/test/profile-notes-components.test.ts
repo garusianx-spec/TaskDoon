@@ -49,8 +49,11 @@ describe('profile and note forms', () => {
         onOpenSecurity: () => undefined,
       }),
     );
-    expect(html).toContain('نام نمایشی');
+    expect(html).toContain('نام و نام خانوادگی');
     expect(html).toContain('name="fullName"');
+    expect(html).toContain('name="email"');
+    expect(html).toContain('ایمیل سازمانی');
+    expect(html).toContain('دپارتمان');
     expect(html).toContain('autoComplete="name"');
     expect(html).toContain('form="profile-settings-form"');
     expect(html).not.toContain('readOnly');

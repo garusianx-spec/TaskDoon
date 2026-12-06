@@ -189,15 +189,13 @@ export function OverlayHost() {
 
       <CreateWorkspaceModal
         open={active?.kind === 'workspace-create'}
-        requirePassword={live !== null && !hasPassword}
         onClose={close}
-        onSubmit={(draft, adminPassword) => {
+        onSubmit={(draft) => {
           dispatch({
             type: 'create-workspace',
             workspaceId: nextLocalId('ws'),
             draft,
             ownerId: currentUser.id,
-            ...(adminPassword ? { adminPassword } : {}),
           });
           close();
           goTo('/feed');
@@ -261,8 +259,8 @@ export function OverlayHost() {
         profile={state.profile}
         onClose={close}
         onOpenSecurity={() => open({ kind: 'security' })}
-        onSave={async (fullName, profile) => {
-          await saveProfile(fullName, profile);
+        onSave={async (fullName, profile, details) => {
+          await saveProfile(fullName, profile, details);
           close();
         }}
       />

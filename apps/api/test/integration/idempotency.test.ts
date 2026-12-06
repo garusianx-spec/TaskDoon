@@ -95,15 +95,21 @@ describe('M1 checklist: idempotency keys', () => {
       .set('Idempotency-Key', key)
       .send({ name: 'x'.repeat(41) });
     expect(invalid.status).toBe(400);
-    const plain = await signIn(t, randomPhone());
-    const noPassword = await t
+    const rejected = await t
       .http()
       .post('/api/v1/workspaces')
-      .set(bearer(plain))
+      .set(bearer(owner))
       .set('Idempotency-Key', key)
-      .send({ name: 'بدون رمز' });
-    expect(noPassword.body.code).toBe('PASSWORD_REQUIRED');
+      .send({ name: 'فضای آزمون', iconUploadKey: 'tmp/icons/unrelated.png' });
+    expect(rejected.body.code).toBe('UPLOAD_INVALID');
     const { rows } = await t.admin.query('select 1 from idempotency_keys where key = $1', [key]);
     expect(rows).toHaveLength(0);
+    const retried = await t
+      .http()
+      .post('/api/v1/workspaces')
+      .set(bearer(owner))
+      .set('Idempotency-Key', key)
+      .send({ name: 'فضای آزمون' });
+    expect(retried.status).toBe(201);
   });
 });

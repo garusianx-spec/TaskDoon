@@ -164,6 +164,11 @@ export interface UpdatePresenceBody {
   readonly statusMessage?: string;
 }
 
+export interface UpdateMyDepartmentBody {
+  readonly departmentId?: string | null;
+  readonly departmentName?: string | null;
+}
+
 export interface DepartmentView {
   readonly id: string;
   readonly name: string;

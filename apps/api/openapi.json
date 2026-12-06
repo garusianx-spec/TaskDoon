@@ -1401,7 +1401,7 @@
             "bearer": []
           }
         ],
-        "summary": "Create a workspace owned by the caller (needs an admin password)",
+        "summary": "Create a workspace owned by the caller",
         "tags": [
           "workspaces"
         ]

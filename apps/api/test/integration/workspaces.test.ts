@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DepartmentView, UploadTicket, WorkspaceView } from '@taskin/contracts';
+import { TokenService } from '../../src/modules/auth/token.service.js';
 import { WorkspacesService } from '../../src/modules/workspaces/workspaces.service.js';
 import {
   addMember,
@@ -42,7 +43,7 @@ describe('workspaces', () => {
     await t?.close();
   });
 
-  it('needs an admin password to own a workspace', async () => {
+  it('allows ownership without a password and requires fresh SMS authentication for sensitive actions', async () => {
     const plain = await signIn(t, randomPhone());
     const response = await t
       .http()
@@ -50,8 +51,26 @@ describe('workspaces', () => {
       .set(bearer(plain))
       .set('Idempotency-Key', idempotencyKey())
       .send({ name: 'بدون رمز' });
-    expect(response.status).toBe(409);
-    expect(response.body.code).toBe('PASSWORD_REQUIRED');
+    expect(response.status).toBe(201);
+    expect(response.body.ownerId).toBe(plain.userId);
+
+    const reset = `/api/v1/workspaces/${response.body.id}/roles/reset-defaults`;
+    const tokens = t.app.get(TokenService);
+    const claims = await tokens.verifyAccess(plain.accessToken);
+    const stale = await tokens.signAccess({
+      userId: plain.userId,
+      sessionId: plain.sessionId,
+      amr: ['otp'],
+      authTime: claims.auth_time - t.env.STEP_UP_TTL_SECONDS - 1,
+      securityVersion: claims.sv,
+      stepUpAt: null,
+    });
+    const forbidden = await t
+      .http()
+      .post(reset)
+      .set(bearer({ ...plain, accessToken: stale.token }));
+    expect(forbidden.body.code).toBe('STEP_UP_REQUIRED');
+    expect((await t.http().post(reset).set(bearer(plain))).status).toBe(200);
   });
 
   it('creates a workspace with roles, departments, a monogram and the free plan', async () => {
@@ -285,25 +304,18 @@ describe('workspaces', () => {
     expect(audit.rows).toHaveLength(1);
   });
 
-  it('transfers ownership to a member with a password; the old owner becomes an admin', async () => {
+  it('transfers ownership to a member without a password; the old owner becomes an admin', async () => {
     const { owner, workspace } = await ownerWithWorkspace(t);
     const successor = await addMember(t, owner, workspace.id, 'member');
     const stepped = await stepUp(t, owner);
-    const refused = await t
-      .http()
-      .post(`/api/v1/workspaces/${workspace.id}/transfer-ownership`)
-      .set(bearer(stepped))
-      .send({ userId: successor.userId });
-    expect(refused.body.code).toBe('PASSWORD_REQUIRED');
-    const admin = await addMember(t, owner, workspace.id, 'admin');
     const done = await t
       .http()
       .post(`/api/v1/workspaces/${workspace.id}/transfer-ownership`)
       .set(bearer(stepped))
-      .send({ userId: admin.userId });
+      .send({ userId: successor.userId });
     expect(done.status).toBe(204);
-    const view = await t.http().get(`/api/v1/workspaces/${workspace.id}`).set(bearer(admin));
-    expect(view.body.ownerId).toBe(admin.userId);
+    const view = await t.http().get(`/api/v1/workspaces/${workspace.id}`).set(bearer(successor));
+    expect(view.body.ownerId).toBe(successor.userId);
     const permissions = await t
       .http()
       .get(`/api/v1/workspaces/${workspace.id}/me/permissions`)

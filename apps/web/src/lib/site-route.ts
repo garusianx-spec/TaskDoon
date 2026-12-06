@@ -19,7 +19,9 @@ export async function resolveSiteDocument(kind: SiteDocumentKind, slug: string) 
     kind as 'feature' | 'article' | 'help' | 'job'
   ];
   const path = kind === 'page' ? (slug === 'home' ? '/' : `/${slug}`) : `/${prefix}/${slug}`;
-  const redirect = await publicSiteFetch<SiteRedirect>(`/redirects?fromPath=${encodeURIComponent(path)}`);
+  const redirect = await publicSiteFetch<SiteRedirect>(`/redirects?fromPath=${encodeURIComponent(path)}`, {
+    fallbackOnColdError: null,
+  });
   if (redirect && redirect.toPath !== path && siteHref(redirect.toPath)?.startsWith('/'))
     permanentRedirect(redirect.toPath);
   notFound();

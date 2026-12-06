@@ -17,6 +17,7 @@ import type {
   RealtimeEventType,
   RoleId,
   RoleView,
+  MyPermissions,
   SendMessageBody,
   TaskCard,
   TaskDetail,
@@ -421,9 +422,8 @@ export class LiveStore {
     });
   }
 
-  /** The first workspace of a new account. Owners need an admin password first. */
-  async createFirstWorkspace(name: string, password: string | null): Promise<void> {
-    if (password) await session.setPassword(password);
+  /** The first workspace of a new account. */
+  async createFirstWorkspace(name: string): Promise<void> {
     const created = await api.workspaces.create({ name });
     await this.load(created.id);
   }
@@ -532,6 +532,7 @@ export class LiveStore {
         calendar,
         invitations,
         roles,
+        myPermissions,
         categories,
         notes,
         sessions,
@@ -554,6 +555,7 @@ export class LiveStore {
         optional(api.calendar.range(w, from, to), null),
         optional(api.workspaces.invitations(w), []),
         optional(api.workspaces.roles(w), []),
+        api.workspaces.myPermissions(w),
         optional(api.notes.categories(w), []),
         optional(api.notes.all(w), []),
         optional(api.sessions.list(), []),
@@ -639,7 +641,7 @@ export class LiveStore {
           activity: activity.items.map(activityFromView),
           calendarEvents: calendar ? calendar.events.map(eventFromView) : [],
           invitations: invitations.filter((entry) => entry.status === 'pending').map(invitationFromView),
-          permissions: roles.length > 0 ? matrixFrom(roles) : DEFAULT_PERMISSION_MATRIX,
+          permissions: matrixFrom(roles, myPermissions),
           noteCategories: [...categories].sort((a, b) => a.position - b.position).map(noteCategoryFromView),
           notes: notes.map(noteFromView),
           loginSessions: sessions.map(sessionFromView),
@@ -1106,7 +1108,7 @@ export class LiveStore {
       case 'remove-member':
         this.run(
           async () => {
-            // Removing someone is a step-up action: the admin password confirms it.
+            // Accounts that set a password use it to confirm this sensitive action.
             if (action.password) await session.stepUp(action.password);
             await api.workspaces.removeMember(this.workspaceId, action.userId);
           },
@@ -1292,7 +1294,6 @@ export class LiveStore {
       case 'create-workspace':
         this.run(
           async () => {
-            if (action.adminPassword) await session.setPassword(action.adminPassword);
             const iconUploadKey = action.draft.iconUrl
               ? await uploadWorkspaceIcon(await blobFromDataUrl(action.draft.iconUrl))
               : undefined;
@@ -2234,23 +2235,64 @@ export class LiveStore {
     session.updateUser(saved);
   }
 
-  /** Account identity is global; presence belongs to the workspace captured at save time. */
-  async saveProfile(fullName: string, profile: ProfileSettings): Promise<void> {
+  /** Account identity is global; presence and department belong to the workspace captured at save time. */
+  async saveProfile(
+    fullName: string,
+    profile: ProfileSettings,
+    details?: {
+      readonly email?: string | null;
+      readonly department?: import('@taskin/contracts').DepartmentId;
+    },
+  ): Promise<void> {
     const error = profileNameError(fullName);
     if (error) throw new Error(error);
     const workspaceId = this.workspaceId;
     const userId = this.getState().meId;
     const before = this.getState();
-    if (before.users.find((user) => user.id === userId)?.fullName !== fullName.trim()) {
-      const user = await api.me.update({ fullName: fullName.trim() });
+    const beforeUser = before.users.find((user) => user.id === userId);
+    const nextFullName = fullName.trim();
+    const nameChanged = beforeUser?.fullName !== nextFullName;
+    const nextEmail = details?.email !== undefined ? details.email?.trim() || null : undefined;
+    const emailChanged = nextEmail !== undefined && (beforeUser?.email ?? '') !== (nextEmail ?? '');
+
+    if (nameChanged || emailChanged) {
+      const user = await api.me.update({
+        ...(nameChanged ? { fullName: nextFullName } : {}),
+        ...(emailChanged ? { email: nextEmail } : {}),
+      });
       if (this.getState().meId !== userId || user.id !== userId)
         throw new Error('The signed-in account changed.');
-      this.apply({ type: 'update-display-name', fullName: user.fullName });
+      this.apply({
+        type: 'update-display-name',
+        fullName: user.fullName,
+        ...(emailChanged ? { email: user.email } : {}),
+      });
       this.patch({ user });
       session.updateUser(user);
     }
     if (workspaceId !== this.workspaceId || this.getState().meId !== userId)
       throw new Error('The workspace changed.');
+    if (details?.department !== undefined && beforeUser?.department !== details.department) {
+      const deptLabel =
+        DEPARTMENTS.find((entry) => entry.id === details.department)?.name ?? details.department;
+      const existingDeptId = [...this.departments].find(
+        ([, existingName]) => normalizeDepartmentName(existingName) === normalizeDepartmentName(deptLabel),
+      )?.[0];
+      const updatedMember = await api.workspaces.setDepartment(
+        workspaceId,
+        existingDeptId ? { departmentId: existingDeptId } : { departmentName: deptLabel },
+      );
+      if (workspaceId !== this.workspaceId || this.getState().meId !== userId)
+        throw new Error('The workspace changed.');
+      if (updatedMember.departmentId && !this.departments.has(updatedMember.departmentId)) {
+        this.departments.set(updatedMember.departmentId, deptLabel);
+      }
+      this.apply({
+        type: 'update-display-name',
+        fullName: this.getState().users.find((u) => u.id === userId)?.fullName ?? nextFullName,
+        department: details.department,
+      });
+    }
     if (
       before.profile.presence !== profile.presence ||
       before.profile.statusMessage !== profile.statusMessage
@@ -2438,9 +2480,14 @@ export class LiveStore {
   }
 
   private async refreshRoles(): Promise<void> {
-    const roles = await optional(api.workspaces.roles(this.workspaceId), []);
+    const workspaceId = this.workspaceId;
+    const [roles, own] = await Promise.all([
+      optional(api.workspaces.roles(workspaceId), []),
+      api.workspaces.myPermissions(workspaceId),
+    ]);
+    if (workspaceId !== this.workspaceId) return;
     this.roleIds = new Map(roles.map((role) => [role.key, { id: role.id, version: role.version }]));
-    if (roles.length > 0) this.apply({ type: 'sync/merge', patch: { permissions: matrixFrom(roles) } });
+    this.apply({ type: 'sync/merge', patch: { permissions: matrixFrom(roles, own) } });
   }
 
   private async refreshSessions(): Promise<void> {
@@ -2736,7 +2783,12 @@ export class LiveStore {
         await this.refreshMembers();
         return;
       case 'permissions:updated':
-        await Promise.all([this.refreshProjects(), this.refreshRoles(), this.refreshWorkflow(true)]);
+        await Promise.all([
+          this.refreshProjects(),
+          this.refreshMembers(),
+          this.refreshRoles(),
+          this.refreshWorkflow(true),
+        ]);
         return;
       case 'workspace:removed':
         this.notify(
@@ -2940,9 +2992,10 @@ async function optional<T>(call: Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-function matrixFrom(roles: readonly RoleView[]): PermissionMatrix {
+function matrixFrom(roles: readonly RoleView[], own: MyPermissions): PermissionMatrix {
   const matrix: Record<string, PermissionMatrix[RoleId]> = { ...DEFAULT_PERMISSION_MATRIX };
   for (const role of roles) matrix[role.key] = role.permissions;
+  matrix[own.role] = own.permissions;
   return matrix as PermissionMatrix;
 }
 
