@@ -22,7 +22,8 @@ const MESSAGES: Partial<Record<ApiErrorCode | 'NETWORK', string>> = {
   PASSWORD_INVALID: 'رمز عبور درست نیست.',
   PASSWORD_TOO_WEAK: 'رمز عبور ضعیف است؛ دست‌کم ۸ نویسه، با حروف و عدد یا نماد.',
   ACCOUNT_LOCKED: 'به‌دلیل تلاش‌های ناموفق، ورود با رمز موقتاً قفل شد.',
-  STEP_UP_REQUIRED: 'برای این کار باید رمز مدیر را دوباره وارد کنید.',
+  STEP_UP_REQUIRED:
+    'برای این کار دوباره هویت خود را تأیید کنید. اگر رمز تنظیم نکرده‌اید، دوباره با کد پیامکی وارد شوید.',
   WORKSPACE_NAME_MISMATCH: 'نام فضای کاری درست وارد نشده است.',
   PLAN_LIMIT_REACHED: 'به سقف طرح فعلی رسیده‌اید.',
   INVITATION_INVALID: 'این دعوت‌نامه معتبر نیست یا منقضی شده است.',

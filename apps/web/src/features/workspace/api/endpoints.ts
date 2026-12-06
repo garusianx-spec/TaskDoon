@@ -11,6 +11,7 @@ import type {
   InvitationView,
   ManualPresence,
   MemberView,
+  MyPermissions,
   RoleView,
   WorkspaceView,
   UpdateMyDepartmentBody,
@@ -41,6 +42,8 @@ export const workspaceEndpoints = {
       http.patch<void>(`${workspacePath(workspaceId)}/me/presence`, { presence, statusMessage }),
     setDepartment: (workspaceId: string, body: UpdateMyDepartmentBody) =>
       http.patch<MemberView>(`${workspacePath(workspaceId)}/me/department`, body),
+    myPermissions: (workspaceId: string) =>
+      http.get<MyPermissions>(`${workspacePath(workspaceId)}/me/permissions`),
     roles: (workspaceId: string) => http.get<RoleView[]>(`${workspacePath(workspaceId)}/roles`),
     invitations: (workspaceId: string) =>
       http.get<InvitationView[]>(`${workspacePath(workspaceId)}/invitations`),

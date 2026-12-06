@@ -53,7 +53,6 @@ interface TargetRow {
   readonly status: 'active' | 'suspended' | 'left';
   readonly rank: number;
   readonly roleKey: string;
-  readonly hasPassword: boolean;
 }
 
 @Injectable()
@@ -131,12 +130,6 @@ export class MembersService {
           .where(and(eq(roles.workspaceId, actor.workspaceId), eq(roles.key, body.role)));
         if (!role) throw ApiError.validation([{ field: 'role', message: 'unknown role' }]);
         if (!actor.isOwner && role.rank <= actor.rank) throw new ApiError('ROLE_RANK_VIOLATION');
-        if (body.role === 'admin' && !target.hasPassword) {
-          throw new ApiError(
-            'PASSWORD_REQUIRED',
-            'An admin needs an admin password; ask them to set one first.',
-          );
-        }
         roleId = role.id;
       }
       if (body.departmentId) await this.assertDepartment(unit.tx, actor.workspaceId, body.departmentId);
@@ -392,7 +385,6 @@ export class MembersService {
         status: workspaceMembers.status,
         rank: roles.rank,
         roleKey: roles.key,
-        hasPassword: sql<boolean>`${users.passwordHash} is not null`,
       })
       .from(workspaceMembers)
       .innerJoin(

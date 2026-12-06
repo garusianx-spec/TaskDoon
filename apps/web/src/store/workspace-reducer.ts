@@ -301,7 +301,6 @@ export type WorkspaceAction =
       readonly draft: WorkspaceDraft;
       readonly ownerId: string;
       /** Live only: an owner's admin password, set before the workspace is created when there is none yet. */
-      readonly adminPassword?: string;
     }
   | { readonly type: 'rename-workspace'; readonly workspaceId: string; readonly name: string }
   | {

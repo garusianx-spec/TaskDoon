@@ -49,17 +49,28 @@ export class WorkspacesService {
     private readonly otp: OtpService,
   ) {}
 
-  /**
-   * Creates a workspace owned by the caller, with the five system roles, the default matrix and
-   * departments. Becoming an owner is an elevation, so the caller needs an admin password first.
-   */
+  /** Keep sensitive workspace actions fresh even for accounts that use SMS only. */
+  async assertFreshWorkspaceAuth(principal: AuthPrincipal): Promise<void> {
+    const now = Math.floor(Date.now() / 1000);
+    const fresh = (at: number | null) =>
+      at !== null && at <= now && now - at <= this.config.env.STEP_UP_TTL_SECONDS;
+    if (fresh(principal.stepUpAt)) return;
+
+    if (principal.amr.includes('otp') && fresh(principal.authTime)) {
+      const [user] = await this.uow.run({ workspaceId: null, userId: principal.userId }, ({ tx }) =>
+        tx
+          .select({ passwordHash: users.passwordHash, isPlatformAdmin: users.isPlatformAdmin })
+          .from(users)
+          .where(eq(users.id, principal.userId)),
+      );
+      if (user && !user.passwordHash && !user.isPlatformAdmin) return;
+    }
+    throw new ApiError('STEP_UP_REQUIRED');
+  }
+
+  /** Creates a workspace with the five system roles, the default matrix and departments. */
   async create(principal: AuthPrincipal, body: CreateWorkspaceBody): Promise<WorkspaceView> {
     const workspaceId = uuidv7();
-    const [owner] = await this.uow.run({ workspaceId: null, userId: principal.userId }, ({ tx }) =>
-      tx.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, principal.userId)),
-    );
-    if (!owner?.passwordHash)
-      throw new ApiError('PASSWORD_REQUIRED', 'Owners need an admin password; set one first.');
     const iconKey = body.iconUploadKey
       ? await this.icons.claim(principal.userId, body.iconUploadKey, workspaceId)
       : null;
@@ -253,16 +264,15 @@ export class WorkspacesService {
     });
   }
 
-  /** Owner only, after a step-up. The new owner needs an admin password; the old owner becomes an admin. */
+  /** Owner only, after fresh authentication. The old owner becomes an admin. */
   async transferOwnership(member: MembershipContext, targetUserId: string): Promise<void> {
     if (!member.isOwner) throw ApiError.forbidden('Only the owner can transfer the workspace.');
     if (targetUserId === member.userId) throw new ApiError('CONFLICT', 'You already own this workspace.');
     await this.uow.run({ workspaceId: member.workspaceId, userId: member.userId }, async (unit) => {
       await this.lock(unit.tx, member.workspaceId);
       const [target] = await unit.tx
-        .select({ status: workspaceMembers.status, passwordHash: users.passwordHash })
+        .select({ status: workspaceMembers.status })
         .from(workspaceMembers)
-        .innerJoin(users, eq(users.id, workspaceMembers.userId))
         .where(
           and(
             eq(workspaceMembers.workspaceId, member.workspaceId),
@@ -270,8 +280,6 @@ export class WorkspacesService {
           ),
         );
       if (!target || target.status !== 'active') throw ApiError.notFound('The member');
-      if (!target.passwordHash)
-        throw new ApiError('PASSWORD_REQUIRED', 'The new owner needs an admin password first.');
       const roleIds = Object.fromEntries(
         (
           await unit.tx
