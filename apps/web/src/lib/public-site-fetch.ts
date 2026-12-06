@@ -128,7 +128,9 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     activeVersion: string | null,
   ): boolean {
     if (!entry || nowMs >= entry.freshUntil) return false;
-    if (activeVersion !== null && entry.version !== activeVersion) return false;
+    if (versionCheck) {
+      return activeVersion !== null && entry.version === activeVersion;
+    }
     return true;
   }
 
@@ -309,14 +311,13 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
     path: string,
     nowMs: number,
     error: PublicSiteUnavailableError,
-    activeVersion: string | null = lastKnownVersion,
+    activeVersion: string | null,
   ): T | null {
+    if (versionCheck && activeVersion === null) {
+      throw error;
+    }
     const existing = (cache.get(path) as CacheEntry<T> | undefined) ?? readDiskEntry<T>(path, nowMs);
-    if (
-      existing &&
-      nowMs < existing.staleUntil &&
-      (activeVersion === null || existing.version === activeVersion)
-    ) {
+    if (existing && nowMs < existing.staleUntil && (!versionCheck || existing.version === activeVersion)) {
       cache.set(path, existing);
       return existing.value;
     }
@@ -510,12 +511,14 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
             return null;
           }
         }
-        setCacheEntry<T>(path, {
-          value: null,
-          freshUntil: doneMs + notFoundTtlMs,
-          staleUntil: doneMs + notFoundTtlMs,
-          ...(startVersion !== null ? { version: startVersion } : {}),
-        });
+        if (!versionCheck || startVersion !== null) {
+          setCacheEntry<T>(path, {
+            value: null,
+            freshUntil: doneMs + notFoundTtlMs,
+            staleUntil: doneMs + notFoundTtlMs,
+            ...(startVersion !== null ? { version: startVersion } : {}),
+          });
+        }
         return null;
       }
 
@@ -555,12 +558,14 @@ export function createPublicSiteClient(options: PublicSiteClientOptions = {}) {
           return parsed;
         }
       }
-      setCacheEntry<T>(path, {
-        value: parsed,
-        freshUntil: doneMs + freshTtlMs,
-        staleUntil: doneMs + staleTtlMs,
-        ...(startVersion !== null ? { version: startVersion } : {}),
-      });
+      if (!versionCheck || startVersion !== null) {
+        setCacheEntry<T>(path, {
+          value: parsed,
+          freshUntil: doneMs + freshTtlMs,
+          staleUntil: doneMs + staleTtlMs,
+          ...(startVersion !== null ? { version: startVersion } : {}),
+        });
+      }
       return parsed;
     } finally {
       if (ownedLockToken && lockPath) {

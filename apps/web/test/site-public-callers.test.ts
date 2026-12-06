@@ -208,13 +208,19 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
     let rateLimited = false;
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/public/site/version')) {
+        return new Response(JSON.stringify({ version: '1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       if (rateLimited) {
         return new Response(JSON.stringify({ message: 'Too Many Requests' }), {
           status: 429,
           headers: { 'Content-Type': 'application/json', 'Retry-After': '5' },
         });
       }
-      const url = String(input);
       if (url.endsWith('/pages/pricing')) {
         return new Response(JSON.stringify(pricingDoc), {
           status: 200,
@@ -820,6 +826,60 @@ describe('site-public callers, proxy 503 rewrite, real 404, and warm stale /pric
       expect((await freshDefaultClient.publicSiteFetch<PublishedSiteDocument>('/pages/promo'))?.title).toBe(
         'عنوان پس از انتشار هم‌زمان',
       );
+    } finally {
+      fs.rmSync(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it('bypasses warm/stale cache when /version is unreachable: serves live response or fails closed with 503', async () => {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taskin-public-site-ver-down-'));
+    let versionAvailable = true;
+    let upstreamMode: 'published' | 'unpublished_404' | 'rate_limited' = 'published';
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/public/site/version')) {
+        if (!versionAvailable) {
+          return new Response('version unavailable', { status: 503 });
+        }
+        return new Response(JSON.stringify({ version: '1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (upstreamMode === 'rate_limited') {
+        return new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', 'Retry-After': '5' },
+        });
+      }
+      if (upstreamMode === 'unpublished_404') {
+        return new Response(null, { status: 404 });
+      }
+      if (url.endsWith('/api/v1/public/site/pages/promo')) {
+        return new Response(JSON.stringify({ ...makePricingDoc(), slug: 'promo', title: 'منتشرشده' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(null, { status: 404 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const client = createPublicSiteClient({ cacheDir });
+      expect((await client.publicSiteFetch<PublishedSiteDocument>('/pages/promo'))?.title).toBe('منتشرشده');
+
+      // /version becomes unreachable and page was unpublished (404): must NOT serve warm cache, must return live 404 (null).
+      versionAvailable = false;
+      upstreamMode = 'unpublished_404';
+      expect(await client.publicSiteFetch<PublishedSiteDocument>('/pages/promo')).toBeNull();
+
+      // /version is unreachable and upstream returns 429: must NOT serve unverified stale cache, must throw (503 in proxy).
+      upstreamMode = 'rate_limited';
+      await expect(client.publicSiteFetch<PublishedSiteDocument>('/pages/promo')).rejects.toMatchObject({
+        name: 'PublicSiteUnavailableError',
+        status: 429,
+      });
     } finally {
       fs.rmSync(cacheDir, { recursive: true, force: true });
     }
