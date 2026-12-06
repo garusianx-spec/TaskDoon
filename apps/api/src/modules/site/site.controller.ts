@@ -15,6 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { Public } from '../../platform/http/public.js';
 import { RequireCsrf } from '../auth/guards.js';
@@ -39,6 +40,18 @@ import { SiteService } from './site.service.js';
 @UseInterceptors(NoStoreInterceptor)
 export class PublicSiteController {
   constructor(private readonly site: SiteService) {}
+  @Get('version')
+  @SkipThrottle()
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      properties: { version: { type: 'string' } },
+      required: ['version'],
+    },
+  })
+  version() {
+    return this.site.publicVersion();
+  }
   @Get('documents') @ApiOkResponse({ schema: { type: 'array', items: publicSiteDocumentSchema } }) documents(
     @Query('kind') kind?: string,
   ) {

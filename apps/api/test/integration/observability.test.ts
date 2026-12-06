@@ -189,6 +189,9 @@ describe('M1 checklist: audit trail and correlation', () => {
     await traced('patch', '/api/v1/workspaces/{workspaceId}/me/presence', `${ws}/me/presence`, (r) =>
       r.set(bearer(user)).send({ presence: 'away' }),
     );
+    await traced('patch', '/api/v1/workspaces/{workspaceId}/me/department', `${ws}/me/department`, (r) =>
+      r.set(bearer(user)).send({ departmentName: 'فنی' }),
+    );
     const department = await traced(
       'post',
       '/api/v1/workspaces/{workspaceId}/departments',

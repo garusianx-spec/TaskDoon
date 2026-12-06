@@ -9028,6 +9028,35 @@
         ]
       }
     },
+    "/api/v1/public/site/version": {
+      "get": {
+        "operationId": "PublicSite_version",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "version"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public-site"
+        ]
+      }
+    },
     "/api/v1/public/site/documents": {
       "get": {
         "operationId": "PublicSite_documents",
